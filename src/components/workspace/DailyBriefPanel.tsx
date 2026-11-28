@@ -15,6 +15,7 @@ import {
   LayoutTemplate,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Tooltip } from "@/components/ui/tooltip";
 import { MarkdownLiveEditor, MD_TASK_PREFIX, type MarkdownEditorHandle } from "./MarkdownLiveEditor";
 import { NoteLinkPicker, type LinkableNote, type PickerAnchor } from "./NoteLinkPicker";
 import { useLocalBrief, useLocalData } from "@/lib/local-db/context";
@@ -264,15 +265,16 @@ export function DailyBriefPanel({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             {onBack && (
-              <button
-                type="button"
-                onClick={onBack}
-                className="lg:hidden flex items-center gap-1 text-xs font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 p-1.5 sm:px-2.5 sm:py-1.5 rounded-md transition cursor-pointer shrink-0"
-                title="Back to notes list"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                <span className="hidden sm:inline text-xs">Notes</span>
-              </button>
+              <Tooltip label="Back to notes list">
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="lg:hidden flex items-center gap-1 text-xs font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 p-1.5 sm:px-2.5 sm:py-1.5 rounded-md transition cursor-pointer shrink-0"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  <span className="hidden sm:inline text-xs">Notes</span>
+                </button>
+              </Tooltip>
             )}
             <div className="h-9 w-9 rounded-lg bg-blue-50 text-[#3B82F6] flex items-center justify-center shrink-0">
               <CalendarDays className="w-5 h-5" strokeWidth={2.2} />
@@ -300,21 +302,22 @@ export function DailyBriefPanel({
               </button>
             )}
             <div className="relative">
-              <button
-                type="button"
-                onClick={() => setIsCalendarOpen((open) => !open)}
-                aria-haspopup="dialog"
-                aria-expanded={isCalendarOpen}
-                title="Pick a date"
-                className={cn(
-                  "h-8 w-8 flex items-center justify-center rounded-md border-2 transition cursor-pointer",
-                  isCalendarOpen
-                    ? "border-[#3B82F6] bg-blue-50 text-[#3B82F6]"
-                    : "border-gray-200 text-gray-600 hover:border-[#3B82F6] hover:text-[#3B82F6]"
-                )}
-              >
-                <CalendarDays className="w-4 h-4" />
-              </button>
+              <Tooltip label="Pick a date" disabled={isCalendarOpen}>
+                <button
+                  type="button"
+                  onClick={() => setIsCalendarOpen((open) => !open)}
+                  aria-haspopup="dialog"
+                  aria-expanded={isCalendarOpen}
+                  className={cn(
+                    "h-8 w-8 flex items-center justify-center rounded-md border-2 transition cursor-pointer",
+                    isCalendarOpen
+                      ? "border-[#3B82F6] bg-blue-50 text-[#3B82F6]"
+                      : "border-gray-200 text-gray-600 hover:border-[#3B82F6] hover:text-[#3B82F6]"
+                  )}
+                >
+                  <CalendarDays className="w-4 h-4" />
+                </button>
+              </Tooltip>
               {isCalendarOpen && (
                 <BriefCalendar
                   todayKey={todayKey}
@@ -481,26 +484,31 @@ export function DailyBriefPanel({
 
 function SaveBadge({ status, onRetry }: { status: SaveStatus; onRetry: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={status === "error" || status === "unsaved" ? onRetry : undefined}
-      title={status === "error" ? "Couldn't save. Click to retry" : status === "unsaved" ? "Save now (Ctrl+S)" : undefined}
-      className={cn(
-        "text-[11px] sm:text-xs font-bold flex items-center gap-1 px-2 py-1 rounded-md select-none transition shrink-0",
-        status === "saved" && "bg-emerald-50 text-emerald-800 cursor-default",
-        status === "saving" && "bg-blue-50 text-blue-800 cursor-default",
-        status === "unsaved" && "bg-amber-50 text-amber-900 hover:bg-amber-100 cursor-pointer",
-        status === "error" && "bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer"
-      )}
+    <Tooltip
+      label={status === "error" ? "Retry save" : "Save now"}
+      shortcut={status === "unsaved" ? "Mod+S" : undefined}
+      disabled={status === "saved" || status === "saving"}
     >
-      {status === "saved" && <Check className="w-3.5 h-3.5 text-[#10B981]" strokeWidth={3} />}
-      {status === "saving" && <Clock className="w-3.5 h-3.5 text-[#3B82F6] animate-spin" />}
-      {status === "unsaved" && <Save className="w-3.5 h-3.5 text-[#F59E0B]" />}
-      {status === "error" && <AlertCircle className="w-3.5 h-3.5" />}
-      <span className="hidden sm:inline">
-        {status === "saved" ? "Saved" : status === "saving" ? "Saving..." : status === "unsaved" ? "Save" : "Retry"}
-      </span>
-    </button>
+      <button
+        type="button"
+        onClick={status === "error" || status === "unsaved" ? onRetry : undefined}
+        className={cn(
+          "text-[11px] sm:text-xs font-bold flex items-center gap-1 px-2 py-1 rounded-md select-none transition shrink-0",
+          status === "saved" && "bg-emerald-50 text-emerald-800 cursor-default",
+          status === "saving" && "bg-blue-50 text-blue-800 cursor-default",
+          status === "unsaved" && "bg-amber-50 text-amber-900 hover:bg-amber-100 cursor-pointer",
+          status === "error" && "bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer"
+        )}
+      >
+        {status === "saved" && <Check className="w-3.5 h-3.5 text-[#10B981]" strokeWidth={3} />}
+        {status === "saving" && <Clock className="w-3.5 h-3.5 text-[#3B82F6] animate-spin" />}
+        {status === "unsaved" && <Save className="w-3.5 h-3.5 text-[#F59E0B]" />}
+        {status === "error" && <AlertCircle className="w-3.5 h-3.5" />}
+        <span className="hidden sm:inline">
+          {status === "saved" ? "Saved" : status === "saving" ? "Saving..." : status === "unsaved" ? "Save" : "Retry"}
+        </span>
+      </button>
+    </Tooltip>
   );
 }
 
@@ -569,14 +577,15 @@ function DateRoller({
 
   return (
     <div className="mt-2.5 flex items-center gap-1">
-      <button
-        type="button"
-        onClick={() => step(-1)}
-        title="Previous day"
-        className="h-12 w-7 shrink-0 flex items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition cursor-pointer"
-      >
-        <ChevronLeft className="w-4 h-4" />
-      </button>
+      <Tooltip label="Previous day">
+        <button
+          type="button"
+          onClick={() => step(-1)}
+          className="h-12 w-7 shrink-0 flex items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition cursor-pointer"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+      </Tooltip>
 
       <div
         ref={scrollerRef}
@@ -605,13 +614,13 @@ function DateRoller({
               <span className="h-3.5 text-[9px] font-extrabold uppercase tracking-wider text-gray-400 leading-none">
                 {showMonth ? d.toLocaleDateString(undefined, { month: "short" }) : ""}
               </span>
+              <Tooltip label={formatBriefDate(date)}>
               <button
                 type="button"
                 role="option"
                 aria-selected={isSelected}
                 data-date={date}
                 onClick={() => onSelect(date)}
-                title={formatBriefDate(date)}
                 className={cn(
                   "w-11 h-12 flex flex-col items-center justify-center rounded-xl transition cursor-pointer",
                   isSelected
@@ -632,20 +641,22 @@ function DateRoller({
                   )}
                 />
               </button>
+              </Tooltip>
             </div>
           );
         })}
       </div>
 
-      <button
-        type="button"
-        onClick={() => step(1)}
-        disabled={selected >= todayKey}
-        title="Next day"
-        className="h-12 w-7 shrink-0 flex items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition cursor-pointer disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed"
-      >
-        <ChevronRight className="w-4 h-4" />
-      </button>
+      <Tooltip label="Next day">
+        <button
+          type="button"
+          onClick={() => step(1)}
+          disabled={selected >= todayKey}
+          className="h-12 w-7 shrink-0 flex items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition cursor-pointer disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      </Tooltip>
     </div>
   );
 }
@@ -705,26 +716,28 @@ function BriefCalendar({
       className="absolute right-0 top-full mt-2 z-50 w-72 max-w-[calc(100vw-1.5rem)] bg-white rounded-xl border-2 border-gray-200 shadow-xl p-3 select-none"
     >
       <div className="flex items-center justify-between mb-2">
-        <button
-          type="button"
-          onClick={() => shiftMonth(-1)}
-          title="Previous month"
-          className="p-1.5 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition cursor-pointer"
-        >
-          <ChevronLeft className="w-4 h-4" />
-        </button>
+        <Tooltip label="Previous month">
+          <button
+            type="button"
+            onClick={() => shiftMonth(-1)}
+            className="p-1.5 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+        </Tooltip>
         <span className="text-sm font-extrabold text-gray-900">
           {month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
         </span>
-        <button
-          type="button"
-          onClick={() => shiftMonth(1)}
-          disabled={isCurrentMonth}
-          title="Next month"
-          className="p-1.5 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition cursor-pointer disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed"
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
+        <Tooltip label="Next month">
+          <button
+            type="button"
+            onClick={() => shiftMonth(1)}
+            disabled={isCurrentMonth}
+            className="p-1.5 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition cursor-pointer disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </Tooltip>
       </div>
 
       <div className="grid grid-cols-7 gap-0.5 text-center">

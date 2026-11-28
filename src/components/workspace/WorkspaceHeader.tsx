@@ -18,6 +18,7 @@ import {
   MoreVertical,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Tooltip } from "@/components/ui/tooltip";
 
 export type WorkspaceTab =
   | "notes"
@@ -172,14 +173,16 @@ export function WorkspaceHeader({
         <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-gray-100 bg-white">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             {onToggleSidebar && (
-              <button
-                type="button"
-                onClick={onToggleSidebar}
-                className="p-2 rounded-lg bg-gray-50 hover:bg-gray-100 active:bg-gray-200 text-gray-700 transition shrink-0 border border-gray-200"
-                aria-label="Toggle sidebar"
-              >
-                <Menu className="w-4 h-4" />
-              </button>
+              <Tooltip label="Toggle sidebar">
+                <button
+                  type="button"
+                  onClick={onToggleSidebar}
+                  className="p-2 rounded-lg bg-gray-50 hover:bg-gray-100 active:bg-gray-200 text-gray-700 transition shrink-0 border border-gray-200"
+                  aria-label="Toggle sidebar"
+                >
+                  <Menu className="w-4 h-4" />
+                </button>
+              </Tooltip>
             )}
 
             <div className="flex items-center gap-1.5 min-w-0">
@@ -204,24 +207,26 @@ export function WorkspaceHeader({
           </div>
 
           {(onEditProject || onArchiveProject || onDeleteProject) && (
-            <button
-              ref={mobileMenuButtonRef}
-              type="button"
-              onClick={toggleMobileMenu}
-              aria-label="Project actions"
-              aria-haspopup="menu"
-              aria-expanded={mobileMenuPos !== null}
-              className={cn(
-                "p-2 rounded-lg text-gray-600 hover:bg-gray-100 active:bg-gray-200 transition shrink-0 cursor-pointer",
-                mobileMenuPos && "bg-gray-100 text-gray-900"
-              )}
-            >
-              {isArchiving ? (
-                <Loader2 className="w-4 h-4 animate-spin text-amber-600" />
-              ) : (
-                <MoreVertical className="w-4 h-4" />
-              )}
-            </button>
+            <Tooltip label="Project actions" disabled={mobileMenuPos !== null}>
+              <button
+                ref={mobileMenuButtonRef}
+                type="button"
+                onClick={toggleMobileMenu}
+                aria-label="Project actions"
+                aria-haspopup="menu"
+                aria-expanded={mobileMenuPos !== null}
+                className={cn(
+                  "p-2 rounded-lg text-gray-600 hover:bg-gray-100 active:bg-gray-200 transition shrink-0 cursor-pointer",
+                  mobileMenuPos && "bg-gray-100 text-gray-900"
+                )}
+              >
+                {isArchiving ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-amber-600" />
+                ) : (
+                  <MoreVertical className="w-4 h-4" />
+                )}
+              </button>
+            </Tooltip>
           )}
         </div>
 
@@ -256,7 +261,7 @@ export function WorkspaceHeader({
                 ) : (
                   <Archive className="w-4 h-4 text-gray-400" />
                 )}
-                <span>{project.isArchived ? "Restore from archive" : "Archive project"}</span>
+                <span>{project.isArchived ? "Restore project" : "Archive project"}</span>
               </button>
             )}
             {onDeleteProject && (
@@ -329,17 +334,6 @@ export function WorkspaceHeader({
       <div className="hidden md:flex items-center justify-between px-3 sm:px-4 overflow-hidden">
         {/* Left: Hamburger & Project Title Meta */}
         <div className="flex items-center gap-2 min-w-0 py-2">
-          {onToggleSidebar && (
-            <button
-              type="button"
-              onClick={onToggleSidebar}
-              className="md:hidden p-1.5 rounded-md hover:bg-gray-100 text-gray-700 transition shrink-0 cursor-pointer"
-              aria-label="Toggle sidebar"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-          )}
-
           <div className="flex items-center gap-2 min-w-0">
             <span
               className="w-3 h-3 rounded-full shrink-0"
@@ -362,14 +356,16 @@ export function WorkspaceHeader({
 
           <div className="flex items-center gap-1 shrink-0 ml-1">
             {onArchiveProject && (
+              <Tooltip
+                label={
+                  isArchiving
+                    ? (project.isArchived ? "Restoring project..." : "Archiving project...")
+                    : (project.isArchived ? "Restore project" : "Archive project")
+                }
+              >
               <button
                 onClick={onArchiveProject}
                 disabled={isArchiving}
-                title={
-                  isArchiving
-                    ? (project.isArchived ? "Restoring project..." : "Archiving project...")
-                    : (project.isArchived ? "Restore Project from Archive" : "Archive Project")
-                }
                 className={cn(
                   "p-1 rounded transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed",
                   project.isArchived
@@ -385,24 +381,27 @@ export function WorkspaceHeader({
                   <Archive className="w-3.5 h-3.5" />
                 )}
               </button>
+              </Tooltip>
             )}
             {onEditProject && (
-              <button
-                onClick={onEditProject}
-                title="Edit Project Details"
-                className="p-1 text-gray-400 hover:text-gray-900 rounded hover:bg-gray-100 transition cursor-pointer"
-              >
-                <Edit className="w-3.5 h-3.5" />
-              </button>
+              <Tooltip label="Edit project">
+                <button
+                  onClick={onEditProject}
+                  className="p-1 text-gray-400 hover:text-gray-900 rounded hover:bg-gray-100 transition cursor-pointer"
+                >
+                  <Edit className="w-3.5 h-3.5" />
+                </button>
+              </Tooltip>
             )}
             {onDeleteProject && (
-              <button
-                onClick={onDeleteProject}
-                title="Delete Project"
-                className="p-1 text-gray-400 hover:text-red-600 rounded hover:bg-red-50 transition cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
+              <Tooltip label="Delete project">
+                <button
+                  onClick={onDeleteProject}
+                  className="p-1 text-gray-400 hover:text-red-600 rounded hover:bg-red-50 transition cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </Tooltip>
             )}
           </div>
         </div>

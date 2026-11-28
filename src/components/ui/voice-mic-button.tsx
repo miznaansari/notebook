@@ -4,6 +4,7 @@ import * as React from "react";
 import { Mic, MicOff, Loader2, Sparkles, ChevronDown, Check, Volume2, Globe, Radio } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { Tooltip } from "@/components/ui/tooltip";
 import { toast } from "sonner";
 
 import { SarvamLiveSocketStreamer } from "@/lib/sarvam-client-stream";
@@ -193,11 +194,11 @@ export function VoiceMicButton({
   return (
     <div className="relative inline-flex items-center" ref={dropdownRef}>
       {isRecording ? (
+        <Tooltip label="Stop and insert transcript">
         <button
           type="button"
           onClick={stopRecording}
           className="h-8 px-2.5 sm:px-3 rounded-lg bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white text-xs font-bold flex items-center gap-1.5 sm:gap-2 shadow-sm shadow-red-500/30 animate-pulse cursor-pointer select-none transition-all shrink-0"
-          title="Click to insert live transcript"
         >
           <span className="relative flex h-2 w-2 shrink-0">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
@@ -207,6 +208,7 @@ export function VoiceMicButton({
           <span className="sm:hidden text-[11px]">{formatTimer(recordingSeconds)}</span>
           <span className="text-[10px] bg-white/20 px-1 py-0.2 rounded uppercase font-semibold">Done</span>
         </button>
+        </Tooltip>
       ) : isProcessing ? (
         <button
           type="button"
@@ -219,6 +221,7 @@ export function VoiceMicButton({
         </button>
       ) : (
         <div className="inline-flex items-center rounded-lg shadow-xs overflow-hidden border border-rose-200 bg-rose-50/70 hover:bg-rose-100/80 transition-colors shrink-0">
+          <Tooltip label="Voice dictation">
           <button
             type="button"
             onClick={startRecording}
@@ -226,21 +229,22 @@ export function VoiceMicButton({
               "h-8 px-2 sm:px-2.5 text-xs font-semibold text-rose-700 flex items-center gap-1.5 cursor-pointer transition-colors select-none",
               className
             )}
-            title="Real-Time Voice Dictation (Speak Hindi -> Live Hinglish in real-time)"
           >
             <Mic className="w-3.5 h-3.5 text-rose-600 shrink-0" strokeWidth={2.2} />
             {label && <span className="hidden sm:inline">{label}</span>}
           </button>
+          </Tooltip>
 
           {showModeSelector && (
+            <Tooltip label="Change voice mode" disabled={isMenuOpen}>
             <button
               type="button"
               onClick={() => setIsMenuOpen((prev) => !prev)}
               className="h-8 px-1 sm:px-1.5 border-l border-rose-200 text-rose-600 hover:text-rose-800 hover:bg-rose-200/50 flex items-center justify-center transition-colors cursor-pointer"
-              title="Change Voice Mode"
             >
               <ChevronDown className="w-3 h-3" />
             </button>
+            </Tooltip>
           )}
         </div>
       )}

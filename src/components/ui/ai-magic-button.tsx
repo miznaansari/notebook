@@ -15,6 +15,7 @@ import {
   Scissors,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -108,49 +109,49 @@ export function AIMagicButton({
   const actionItems = [
     {
       id: "hinglish_to_english",
-      label: "Translate Hinglish → English",
+      label: "Hinglish → English",
       desc: "Converts Hindi in English script into formal English",
       icon: Languages,
       color: "text-blue-600",
     },
     {
       id: "english_to_hinglish",
-      label: "Translate English → Hinglish",
+      label: "English → Hinglish",
       desc: "Converts formal English into conversational Hinglish",
       icon: Languages,
       color: "text-indigo-600",
     },
     {
       id: "professional",
-      label: "Company Standard / Professional",
+      label: "Professional tone",
       desc: "Refines tone to executive corporate standard",
       icon: Briefcase,
       color: "text-purple-600",
     },
     {
       id: "grammar",
-      label: "Fix Grammar & Spelling",
+      label: "Fix grammar & spelling",
       desc: "Corrects spelling mistakes and typos",
       icon: CheckCheck,
       color: "text-emerald-600",
     },
     {
       id: "english_to_simple",
-      label: "Simplify for Client",
+      label: "Simplify for client",
       desc: "Rewrites technical jargon into plain simple English",
       icon: Smile,
       color: "text-amber-600",
     },
     {
       id: "make_short",
-      label: "Make Shorter (Short Version)",
+      label: "Make shorter",
       desc: "Condense & shorten text to be concise & punchy",
       icon: Scissors,
       color: "text-rose-600",
     },
     {
       id: "summarize",
-      label: "Summarize into Key Points",
+      label: "Summarize",
       desc: "Extracts crisp bullet-point takeaways",
       icon: FileText,
       color: "text-amber-600",
@@ -166,27 +167,29 @@ export function AIMagicButton({
 
   return (
     <div className="relative inline-block" ref={dropdownRef}>
-      <Button
-        type="button"
-        variant={variant}
-        size={size}
-        disabled={isLoading}
-        onClick={() => setIsOpen(!isOpen)}
-        className={cn("gap-1.5 text-xs font-bold shrink-0", className)}
-      >
-        {isLoading ? (
-          <>
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            <span>AI Processing...</span>
-          </>
-        ) : (
-          <>
-            <Sparkles className="w-3.5 h-3.5 text-amber-900" />
-            <span>AI</span>
-            <ChevronDown className="w-3 h-3 ml-0.5" />
-          </>
-        )}
-      </Button>
+      <Tooltip label="AI actions" disabled={isOpen}>
+        <Button
+          type="button"
+          variant={variant}
+          size={size}
+          disabled={isLoading}
+          onClick={() => setIsOpen(!isOpen)}
+          className={cn("gap-1.5 text-xs font-bold shrink-0", className)}
+        >
+          {isLoading ? (
+            <>
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span>AI Processing...</span>
+            </>
+          ) : (
+            <>
+              <Sparkles className="w-3.5 h-3.5 text-amber-900" />
+              <span>AI</span>
+              <ChevronDown className="w-3 h-3 ml-0.5" />
+            </>
+          )}
+        </Button>
+      </Tooltip>
 
       {isOpen && (
         <div className="absolute right-0 top-full mt-1.5 z-50 w-72 bg-white rounded-lg border-2 border-gray-200 p-1.5 space-y-1 shadow-none transition-transform duration-150">

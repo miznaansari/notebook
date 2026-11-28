@@ -464,7 +464,7 @@ function Workspace({ user }: { user: SessionUser }) {
   );
 
   return (
-    <div className="h-screen max-md:h-dvh w-screen flex overflow-hidden bg-white">
+    <div className="h-dvh w-screen flex overflow-hidden bg-white">
       {/* Left Projects & User Sidebar (Includes Brand & Profile) */}
       <Sidebar
         user={user}
@@ -504,7 +504,7 @@ function Workspace({ user }: { user: SessionUser }) {
       />
 
       {/* Right Main Workspace View (Full remaining height & width for children) */}
-      <main className="flex-1 flex flex-col h-screen max-md:h-dvh overflow-hidden bg-white">
+      <main className="flex-1 flex flex-col h-dvh overflow-hidden bg-white">
         {isFirstSync ? (
           <>
             {firstSyncFailed && (
@@ -558,8 +558,12 @@ function Workspace({ user }: { user: SessionUser }) {
             />
 
             {/* Children Workspace Modules (Takes 100% of remaining screen). Keyed by project so
-                switching projects remounts modules with fresh local state. */}
-            <div key={project.id} className="flex-1 overflow-y-auto bg-white">
+                switching projects remounts modules with fresh local state. Notes fill this box
+                exactly and scroll inside their editor; the other tabs scroll here. */}
+            <div
+              key={project.id}
+              className={`flex-1 min-h-0 bg-white ${activeTab === "notes" ? "overflow-hidden" : "overflow-y-auto"}`}
+            >
               {activeTab === "notes" && (
                 <NotepadModule
                   projectId={project.id}
