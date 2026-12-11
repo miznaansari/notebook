@@ -26,7 +26,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
           id={selectId}
           ref={ref}
           className={cn(
-            "w-full h-11 px-4 rounded-md bg-[#F3F4F6] text-[#111827] font-medium transition-all duration-200 border-2 border-transparent outline-none focus:bg-white focus:border-[#3B82F6] cursor-pointer",
+            "w-full h-11 max-md:min-h-11 px-4 rounded-md bg-[#F3F4F6] text-[#111827] font-medium transition-all duration-200 border-2 border-transparent outline-none focus:bg-white focus:border-[#3B82F6] cursor-pointer",
             error && "border-[#EF4444]",
             className
           )}

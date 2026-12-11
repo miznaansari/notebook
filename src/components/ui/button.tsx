@@ -22,11 +22,13 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       amber: "bg-[#F59E0B] hover:bg-[#D97706] text-white hover:scale-105 active:scale-95",
     };
 
+    // Phones (below md): every size is at least a 44px tap target, even where a caller passes a
+    // smaller height (min-height wins over a smaller height)
     const sizeStyles = {
-      sm: "h-9 px-3 text-xs uppercase tracking-wider",
-      md: "h-11 px-5 text-sm",
+      sm: "h-9 px-3 text-xs uppercase tracking-wider max-md:min-h-11",
+      md: "h-11 px-5 text-sm max-md:min-h-11",
       lg: "h-14 px-8 text-base",
-      icon: "h-10 w-10 p-0",
+      icon: "h-10 w-10 p-0 max-md:min-h-11 max-md:min-w-11",
     };
 
     return (

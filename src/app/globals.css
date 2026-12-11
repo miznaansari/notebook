@@ -74,6 +74,23 @@
   }
 }
 
+/* Mobile size standard (phones: below Tailwind's md, 768px). Components apply it with max-md:
+   classes, so desktop sizes are unchanged.
+   - Tap targets (buttons, icon buttons, menu items, row actions): at least 44 x 44px, 8px apart
+   - Chips, tabs and pills in a strip: at least 36px tall
+   - Text inputs and selects: 44px tall, 16px text (the 16px is set above, so iOS doesn't zoom)
+   - Checkboxes and radios: 20px (below), in a row or label at least 44px tall
+   - Text: at least 12px; small counters and badges at least 11px */
+@media (max-width: 47.98rem) {
+  /* Unlayered, so it wins over a checkbox's own w-/h- utility classes */
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
+  }
+}
+
 /* Hide scrollbar utility */
 .no-scrollbar::-webkit-scrollbar {
   display: none !important;
