@@ -73,6 +73,153 @@ const MD_HR = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const MD_QUOTE_PREFIX = /^>\s?/;
 const MD_CALLOUT_START = /^>\s?(💡|🤖|⚠|📌)/u;
 
+// ---------------------------------------------------------------------------------------------
+// Lists, shared with the notepad's Enter / Tab / Backspace handling and its list renumbering.
+//
+// An item's nesting level comes from its indentation compared with the items above it, as in
+// CommonMark: indented deeper than the item above means its child (one level down, however much
+// deeper), as deep as an open item means that item's sibling. Lists nested by 2 spaces, 4 spaces,
+// the parent's text column ("1. " is 3 wide) or tabs all read the same, and an item never shows
+// more than one level below the item above it. A tab advances to the next multiple of 4 columns.
+
+const LIST_TAB_STOP = 4;
+
+export function indentWidth(indent: string) {
+  let columns = 0;
+  for (const ch of indent) columns = ch === "\t" ? columns + LIST_TAB_STOP - (columns % LIST_TAB_STOP) : columns + 1;
+  return columns;
+}
+
+export interface ListItem {
+  indent: string; // leading whitespace
+  width: number; // its width in columns
+  ordered: boolean;
+  task: boolean;
+  checked: boolean;
+  bullet: string; // "-", "*" or "•" for bullets and tasks, "" for numbered items
+  number: number; // numbered items' number, else -1
+  numberFrom: number; // offsets of a numbered item's digits in the line
+  numberTo: number;
+  delimiter: string; // "." or ")" for numbered items, else ""
+  textStart: number; // offset of the item's text: after the marker, its spacing and any checkbox
+  childColumn: number; // column a child item is indented to: where this item's text starts (CommonMark)
+}
+
+// Same shapes as MD_TASK_PREFIX / MD_BULLET_PREFIX / MD_ORDERED_PREFIX, with tab/space indents only
+const LIST_TASK = /^([ \t]*)-([ \t]*)\[([ xX])?\][ \t]?/;
+const LIST_BULLET = /^([ \t]*)([-*•])([ \t]+)/;
+const LIST_ORDERED = /^([ \t]*)(\d{1,9})([.)])([ \t]+)/;
+
+// The list item a line starts, or null. A rule like "- - -" is not an item.
+export function parseListItem(text: string): ListItem | null {
+  const ordered = LIST_ORDERED.exec(text);
+  if (ordered) {
+    const [whole, indent, digits, delimiter, space] = ordered;
+    const width = indentWidth(indent);
+    const markerEnd = indent.length + digits.length + 1;
+    const spacing = indentWidth(text.slice(0, whole.length)) - indentWidth(text.slice(0, markerEnd));
+    return {
+      indent,
+      width,
+      ordered: true,
+      task: false,
+      checked: false,
+      bullet: "",
+      number: Number(digits),
+      numberFrom: indent.length,
+      numberTo: indent.length + digits.length,
+      delimiter,
+      textStart: whole.length,
+      childColumn: width + digits.length + 1 + (space.length && spacing <= 4 ? spacing : 1),
+    };
+  }
+  if (MD_HR.test(text)) return null;
+  const task = LIST_TASK.exec(text);
+  const bullet = task ? null : LIST_BULLET.exec(text);
+  if (!task && !bullet) return null;
+  const indent = (task ?? bullet)![1];
+  const width = indentWidth(indent);
+  // The column after "-" and its spacing (a task's checkbox is part of its text in CommonMark)
+  const spaceAfter = task ? task[2] : bullet![3];
+  const spacing = indentWidth(text.slice(0, indent.length + 1 + spaceAfter.length)) - width - 1;
+  return {
+    indent,
+    width,
+    ordered: false,
+    task: Boolean(task),
+    checked: task ? task[3] === "x" || task[3] === "X" : false,
+    bullet: task ? "-" : bullet![2],
+    number: -1,
+    numberFrom: -1,
+    numberTo: -1,
+    delimiter: "",
+    textStart: (task ?? bullet)![0].length,
+    childColumn: width + 1 + (spacing >= 1 && spacing <= 4 ? spacing : 1),
+  };
+}
+
+// "fence" is a code fence's opening line; "code" its content and closing line
+export type ListLineKind = "item" | "blank" | "continuation" | "fence" | "code" | "text";
+
+export interface ListLine {
+  kind: ListLineKind;
+  item: ListItem | null;
+  level: number; // items' nesting level (0 = top), else -1
+}
+
+const LIST_FENCE_OPEN = /^([ \t]*)(`{3,}|~{3,})(.*)$/;
+const LIST_FENCE_CLOSE = /^([ \t]*)(`{3,}|~{3,})[ \t]*$/;
+const BLANK_LINE: ListLine = { kind: "blank", item: null, level: -1 };
+const CONTINUATION_LINE: ListLine = { kind: "continuation", item: null, level: -1 };
+const FENCE_LINE: ListLine = { kind: "fence", item: null, level: -1 };
+const CODE_LINE: ListLine = { kind: "code", item: null, level: -1 };
+const TEXT_LINE: ListLine = { kind: "text", item: null, level: -1 };
+
+// Reads a document's lines in order and tells which belong to lists, and each item's level. A list
+// runs from an item through blank lines, more items, and indented lines (continuations, and fenced
+// code opened by an indented fence); any other non-blank line at the margin ends it. Fenced code is
+// never list content. maxFenceIndent 3 sees fences as the live preview draws them (CommonMark's
+// top level); Infinity also counts deeper fences, which CommonMark allows inside list items.
+export class ListScanner {
+  private widths: number[] = [];
+  private fence: { mark: string; size: number } | null = null;
+
+  constructor(private readonly maxFenceIndent = Infinity) {}
+
+  next(text: string): ListLine {
+    if (this.fence) {
+      const close = LIST_FENCE_CLOSE.exec(text);
+      if (
+        close &&
+        indentWidth(close[1]) <= this.maxFenceIndent &&
+        close[2][0] === this.fence.mark &&
+        close[2].length >= this.fence.size
+      ) {
+        this.fence = null;
+      }
+      return CODE_LINE;
+    }
+    const open = LIST_FENCE_OPEN.exec(text);
+    if (open && indentWidth(open[1]) <= this.maxFenceIndent && !(open[2][0] === "`" && open[3].includes("`"))) {
+      // Code at the margin ends a list; indented code belongs to the item above
+      if (!open[1]) this.widths = [];
+      this.fence = { mark: open[2][0], size: open[2].length };
+      return FENCE_LINE;
+    }
+    if (!text.trim()) return BLANK_LINE;
+    const item = parseListItem(text);
+    if (item) {
+      const widths = this.widths;
+      while (widths.length && widths[widths.length - 1] > item.width) widths.pop();
+      if (!widths.length || widths[widths.length - 1] < item.width) widths.push(item.width);
+      return { kind: "item", item, level: widths.length - 1 };
+    }
+    if (this.widths.length && (text[0] === " " || text[0] === "\t")) return CONTINUATION_LINE;
+    this.widths = [];
+    return TEXT_LINE;
+  }
+}
+
 // Marks transactions that only mirror the `value` prop, so they aren't echoed back through onChange
 const syncFromProps = Annotation.define<boolean>();
 // Asks the live preview to rebuild without a document change (link targets or props changed)
@@ -81,6 +228,39 @@ const refreshPreview = StateEffect.define<null>();
 // CodeMirror keeps "\n" breaks only ("\r\n" and a lone "\r" both become "\n"), so the value is
 // normalised the same way before it is compared with or diffed against the document.
 const normalizeLineBreaks = (text: string) => (text.includes("\r") ? text.replace(/\r\n?/g, "\n") : text);
+
+// The changes that turn `current` into `next`: the differing middle, after the common start and
+// end are cut off. When that middle has as many lines on both sides (list renumbering edits only
+// numbers, on lines above and below the caret), each differing line is its own change, so a caret
+// between them keeps its place instead of being pushed to an end of one big replacement.
+export function minimalChanges(current: string, next: string): { from: number; to: number; insert: string }[] {
+  let start = 0;
+  while (start < current.length && start < next.length && current[start] === next[start]) start++;
+  let endCurrent = current.length;
+  let endNext = next.length;
+  while (endCurrent > start && endNext > start && current[endCurrent - 1] === next[endNext - 1]) {
+    endCurrent--;
+    endNext--;
+  }
+  const whole = [{ from: start, to: endCurrent, insert: next.slice(start, endNext) }];
+  const oldLines = current.slice(start, endCurrent).split("\n");
+  const newLines = next.slice(start, endNext).split("\n");
+  if (oldLines.length < 2 || oldLines.length !== newLines.length) return whole;
+  const changes: { from: number; to: number; insert: string }[] = [];
+  let pos = start;
+  oldLines.forEach((oldLine, i) => {
+    const newLine = newLines[i];
+    if (oldLine !== newLine) {
+      let a = 0;
+      while (a < oldLine.length && a < newLine.length && oldLine[a] === newLine[a]) a++;
+      let b = 0;
+      while (b < oldLine.length - a && b < newLine.length - a && oldLine[oldLine.length - 1 - b] === newLine[newLine.length - 1 - b]) b++;
+      changes.push({ from: pos + a, to: pos + oldLine.length - b, insert: newLine.slice(a, newLine.length - b) });
+    }
+    pos += oldLine.length + 1;
+  });
+  return changes;
+}
 
 // A value with "\r" breaks differs from the document until its first edit (onChange then hands
 // the parent "\n" text). Meanwhile every offset exchanged with the parent is translated into
@@ -137,36 +317,76 @@ function touches(selection: EditorSelection, from: number, to: number) {
   return false;
 }
 
-// Runs onTap for a mouse press or a finger tap on a widget without moving the caret or focusing
-// the editor (so the mobile keyboard stays down). Taps are handled on touchend, which is
-// cancelled so the browser never synthesizes the mousedown / click that would focus the editor.
-// "click" mode suits buttons that open menus: the click is stopped from reaching window-level
-// "click outside closes menus" listeners.
-function bindTap(el: HTMLElement, onTap: () => void, mouseOn: "mousedown" | "click" = "mousedown") {
-  let touch: { x: number; y: number; time: number } | null = null;
-  let lastTouchTap = 0;
-  const afterTouch = () => Date.now() - lastTouchTap < 800;
+// A quick touch that stays put is a tap. Anything else is left to the browser: a scroll, a drag,
+// or a long-press, which on phones selects text and opens the system Copy / Paste menu. Taps end
+// before the OS long-press delay (~400-500ms), and a touch during which the browser reported a
+// long-press (Android fires contextmenu) or the text selection changed is never a tap. A tap's
+// touchend is cancelled, so the browser doesn't synthesize the mousedown / click that would move
+// the caret or focus the editor. Returns whether a touch happened lately (the mouse events a
+// browser may still synthesize after a touch are then ignored).
+const TAP_MAX_MS = 400;
+const TAP_SLOP_PX = 10;
+
+// The page's text selection when it isn't collapsed ("" otherwise), so a change can be noticed
+function describeSelection() {
+  const sel = document.getSelection();
+  return sel && !sel.isCollapsed ? `${sel.anchorOffset}:${sel.focusOffset}:${sel.toString().length}` : "";
+}
+
+function bindTouchTap(el: HTMLElement, onTap: (e: TouchEvent) => void, enabled: () => boolean = () => true) {
+  let touch: { x: number; y: number; time: number; selection: string } | null = null;
+  let lastTouch = 0;
 
   el.addEventListener(
     "touchstart",
     (e) => {
+      lastTouch = Date.now();
       const t = e.touches.length === 1 ? e.touches[0] : null;
-      touch = t ? { x: t.clientX, y: t.clientY, time: Date.now() } : null;
+      touch = t ? { x: t.clientX, y: t.clientY, time: lastTouch, selection: describeSelection() } : null;
     },
     { passive: true }
   );
-  el.addEventListener("touchcancel", () => (touch = null), { passive: true });
+  el.addEventListener(
+    "touchmove",
+    (e) => {
+      const t = e.touches[0];
+      if (touch && t && (Math.abs(t.clientX - touch.x) > TAP_SLOP_PX || Math.abs(t.clientY - touch.y) > TAP_SLOP_PX)) {
+        touch = null;
+      }
+    },
+    { passive: true }
+  );
+  el.addEventListener(
+    "touchcancel",
+    () => {
+      touch = null;
+      lastTouch = Date.now();
+    },
+    { passive: true }
+  );
+  el.addEventListener("contextmenu", () => (touch = null));
   el.addEventListener("touchend", (e) => {
     const start = touch;
     touch = null;
+    lastTouch = Date.now();
     const t = e.changedTouches[0];
     // Not cancelable means the touch turned into a scroll
-    if (!start || !t || !e.cancelable) return;
-    if (Math.abs(t.clientX - start.x) > 10 || Math.abs(t.clientY - start.y) > 10 || Date.now() - start.time > 600) return;
+    if (!start || !t || !e.cancelable || !enabled()) return;
+    if (Math.abs(t.clientX - start.x) > TAP_SLOP_PX || Math.abs(t.clientY - start.y) > TAP_SLOP_PX) return;
+    if (lastTouch - start.time >= TAP_MAX_MS) return;
+    const selection = describeSelection();
+    if (selection && selection !== start.selection) return;
     e.preventDefault();
-    lastTouchTap = Date.now();
-    onTap();
+    onTap(e);
   });
+  return () => Date.now() - lastTouch < 800;
+}
+
+// Runs onTap for a mouse press or a finger tap on a widget without moving the caret or focusing
+// the editor (so the mobile keyboard stays down). "click" mode suits buttons that open menus: the
+// click is stopped from reaching window-level "click outside closes menus" listeners.
+function bindTap(el: HTMLElement, onTap: () => void, mouseOn: "mousedown" | "click" = "mousedown") {
+  const afterTouch = bindTouchTap(el, () => onTap());
   el.addEventListener("mousedown", (e) => {
     e.preventDefault();
     if (mouseOn === "mousedown" && e.button === 0 && !afterTouch()) onTap();
@@ -222,14 +442,22 @@ class CheckboxWidget extends WidgetType {
   }
 }
 
+// Bullet glyph by nesting level, repeating: filled disc, hollow circle, filled square
+const BULLET_SHAPES = ["disc", "circle", "square"] as const;
+
 class BulletWidget extends WidgetType {
-  eq() {
-    return true;
+  constructor(readonly shape: (typeof BULLET_SHAPES)[number]) {
+    super();
+  }
+
+  eq(other: BulletWidget) {
+    return other.shape === this.shape;
   }
 
   toDOM() {
     const dot = document.createElement("span");
-    dot.className = "cm-md-bullet";
+    dot.className = `cm-md-bullet cm-md-bullet-${this.shape}`;
+    dot.setAttribute("aria-hidden", "true");
     return dot;
   }
 }
@@ -335,9 +563,8 @@ class NoteLinkWidget extends WidgetType {
   }
 }
 
-const bulletWidget = new BulletWidget();
 const hiddenMarks = Decoration.replace({});
-const bulletMarker = Decoration.replace({ widget: bulletWidget });
+const bulletMarkers = BULLET_SHAPES.map((shape) => Decoration.replace({ widget: new BulletWidget(shape) }));
 const hrMarker = Decoration.replace({ widget: new HrWidget() });
 const doneText = Decoration.mark({ class: "cm-md-done" });
 const syntaxMark = Decoration.mark({ class: "cm-md-syntax" });
@@ -364,19 +591,17 @@ function lineDeco(cls: string, attributes?: Record<string, string>) {
   return deco;
 }
 
-// Hanging indent for list and task lines: the leading whitespace is hidden and replaced by
-// padding (INDENT_EM per two-space level), and wrapped lines align with the item's text rather
-// than its bullet / checkbox / number. Marker widths must match the theme below.
-const INDENT_EM = 1.5;
-const BULLET_WIDTH = "20px"; // .cm-md-bullet: 4px + 6px + 10px
-const CHECKBOX_WIDTH = "23px"; // .cm-md-checkbox: 15px + 8px
-const ORDERED_WIDTH = "1.6em"; // .cm-md-ol min-width
-function listLine(indent: string, markerWidth: string) {
-  let columns = 0;
-  for (const ch of indent) columns += ch === "\t" ? 2 : 1;
-  const level = Math.floor(columns / 2);
+// Hanging indent for list and task lines: the leading whitespace is hidden, every marker (bullet,
+// number, checkbox) sits in a gutter of LIST_GUTTER, each nesting level indents by one gutter (a
+// child's marker lines up under its parent's text), and wrapped lines align with the item's text.
+// The theme below sizes each marker to exactly LIST_GUTTER.
+const LIST_GUTTER = "1.8em";
+const BULLET_SIZE = "0.38em";
+const BULLET_GAP = "0.6em"; // between a bullet and the text
+const CHECKBOX_WIDTH = "23px"; // .cm-md-checkbox: 15px + 8px margin
+function listLine(level: number) {
   return lineDeco("cm-md-li", {
-    style: `padding-left: calc(16px + ${level * INDENT_EM}em + ${markerWidth}); text-indent: calc(-1 * ${markerWidth})`,
+    style: `padding-left: calc(16px + ${level + 1} * ${LIST_GUTTER}); text-indent: calc(-1 * ${LIST_GUTTER})`,
   });
 }
 
@@ -991,26 +1216,10 @@ class TableWidget extends WidgetType {
       view.focus();
     };
 
-    let touch: { x: number; y: number } | null = null;
-    block.addEventListener(
-      "touchstart",
-      (e) => {
-        const t = e.touches.length === 1 ? e.touches[0] : null;
-        touch = t ? { x: t.clientX, y: t.clientY } : null;
-      },
-      { passive: true }
-    );
-    block.addEventListener("touchend", (e) => {
-      const start = touch;
-      touch = null;
-      const t = e.changedTouches[0];
-      if (!start || !t || !e.cancelable || view.state.readOnly) return;
-      if (Math.abs(t.clientX - start.x) > 10 || Math.abs(t.clientY - start.y) > 10) return;
-      e.preventDefault();
-      enter(e.target);
-    });
+    // A long-press stays the browser's (it selects the cell's text and opens the system menu)
+    const afterTouch = bindTouchTap(block, (e) => enter(e.target), () => !view.state.readOnly);
     block.addEventListener("mousedown", (e) => {
-      if (e.button !== 0 || view.state.readOnly) return;
+      if (e.button !== 0 || view.state.readOnly || afterTouch()) return;
       // Leave the table's own horizontal scrollbar alone
       if (e.target === scroller && e.offsetY > scroller.clientHeight) return;
       e.preventDefault();
@@ -1077,6 +1286,51 @@ function quoteToneAt(doc: Text, lineNo: number): CalloutTone | null | undefined 
     if (tone) return tone;
   }
   return null;
+}
+
+// Nesting levels of the lines being drawn. Lines are read in order; when drawing starts or jumps
+// ahead (to the next visible range), the scanner restarts at the start of the list that line is
+// in, looking at most LIST_LOOKBACK lines up. Fences are those the preview draws.
+const LIST_LOOKBACK = 2000;
+class VisibleListLevels {
+  private scanner = new ListScanner(3);
+  private nextLine = -1;
+
+  constructor(
+    private readonly doc: Text,
+    private readonly fences: readonly FenceBlock[]
+  ) {}
+
+  line(number: number, text: string): ListLine {
+    if (number !== this.nextLine) this.restart(number);
+    this.nextLine = number + 1;
+    return this.scanner.next(text);
+  }
+
+  // First line of the fenced code block holding line n, or 0
+  private fenceStart(n: number) {
+    const fence = findBlock(this.fences, this.doc.line(n).from);
+    return fence ? this.doc.lineAt(fence.from).number : 0;
+  }
+
+  private restart(number: number) {
+    const { doc } = this;
+    let start = this.fenceStart(number) || number;
+    for (let n = start - 1; n >= 1 && number - n <= LIST_LOOKBACK; n--) {
+      const opener = this.fenceStart(n);
+      if (opener) {
+        // Code at the margin ends any list above it; indented code is part of one
+        if (!/^[ \t]/.test(doc.line(opener).text)) break;
+        n = start = opener;
+        continue;
+      }
+      const text = doc.line(n).text;
+      if (text.trim() && !/^[ \t]/.test(text) && !parseListItem(text)) break;
+      start = n;
+    }
+    this.scanner = new ListScanner(3);
+    for (let n = start; n < number; n++) this.scanner.next(doc.line(n).text);
+  }
 }
 
 // Collects one build's decorations. Replacements are checked for overlap at the end (CodeMirror
@@ -1162,12 +1416,15 @@ function buildDecorations(view: EditorView, hooks: PreviewHooks) {
     addInline(out, line.from, parseInline(line.text, from, to, linksEnabled), reveal ? selection : null, hooks);
   let lastQuote: { number: number; tone: CalloutTone | null } | null = null;
   let nextLineFrom = 0;
+  const listLevels = new VisibleListLevels(doc, blocks.fences);
 
   for (const range of view.visibleRanges) {
     for (let pos = Math.max(range.from, nextLineFrom); pos <= range.to; ) {
       const line = doc.lineAt(pos);
       pos = nextLineFrom = line.to + 1;
       const text = line.text;
+      // Every drawn line goes through the list scanner, in order
+      const list = listLevels.line(line.number, text);
 
       // Fenced code: monospace block, dim fences, no inline styling
       const fence = findBlock(blocks.fences, line.from);
@@ -1215,39 +1472,25 @@ function buildDecorations(view: EditorView, hooks: PreviewHooks) {
         continue;
       }
 
-      const task = MD_TASK_PREFIX.exec(text);
-      if (task) {
-        const indent = task[1].length;
-        const bodyStart = indent + task[2].length;
-        const checked = task[3] === "x" || task[3] === "X";
-        out.at(line.from, listLine(task[1], CHECKBOX_WIDTH));
-        out.replace(line.from, line.from + indent, hiddenMarks, true);
-        out.replace(line.from + indent, line.from + bodyStart, Decoration.replace({ widget: new CheckboxWidget(checked, hooks.toggleTask) }), true);
-        if (checked) out.mark(line.from + bodyStart, line.to, doneText);
-        if (taskMenu) out.at(line.to, taskMenu);
-        inline(line, bodyStart);
-        continue;
-      }
-
-      const bullet = MD_BULLET_PREFIX.exec(text);
-      if (bullet) {
-        const indent = bullet[1].length;
-        const bodyStart = bullet[0].length;
-        out.at(line.from, listLine(bullet[1], BULLET_WIDTH));
-        out.replace(line.from, line.from + indent, hiddenMarks, true);
-        out.replace(line.from + indent, line.from + bodyStart, bulletMarker, true);
-        inline(line, bodyStart);
-        continue;
-      }
-
-      const ordered = MD_ORDERED_PREFIX.exec(text);
-      if (ordered) {
-        const indent = ordered[1].length;
-        const bodyStart = ordered[0].length;
-        out.at(line.from, listLine(ordered[1], ORDERED_WIDTH));
-        out.replace(line.from, line.from + indent, hiddenMarks, true);
-        out.mark(line.from + indent, line.from + bodyStart, orderedMark);
-        inline(line, bodyStart);
+      // List items: the indent is hidden (the line's padding shows the level), bullets and tasks
+      // become a glyph / checkbox, numbers stay editable text in the marker gutter
+      if (list.item) {
+        const { indent, textStart } = list.item;
+        const markerFrom = line.from + indent.length;
+        out.at(line.from, listLine(list.level));
+        out.replace(line.from, markerFrom, hiddenMarks, true);
+        if (list.item.task) {
+          const { checked } = list.item;
+          const checkbox = Decoration.replace({ widget: new CheckboxWidget(checked, hooks.toggleTask) });
+          out.replace(markerFrom, line.from + textStart, checkbox, true);
+          if (checked) out.mark(line.from + textStart, line.to, doneText);
+          if (taskMenu) out.at(line.to, taskMenu);
+        } else if (list.item.ordered) {
+          out.mark(markerFrom, line.from + textStart, orderedMark);
+        } else {
+          out.replace(markerFrom, line.from + textStart, bulletMarkers[list.level % bulletMarkers.length], true);
+        }
+        inline(line, textStart);
         continue;
       }
 
@@ -1276,7 +1519,7 @@ function buildDecorations(view: EditorView, hooks: PreviewHooks) {
         if (quotedBullet) {
           const markerFrom = line.from + bodyStart + quotedBullet[1].length;
           bodyStart += quotedBullet[0].length;
-          out.replace(markerFrom, line.from + bodyStart, bulletMarker, true);
+          out.replace(markerFrom, line.from + bodyStart, bulletMarkers[0], true);
         } else if (quotedNumber) {
           const markerFrom = line.from + bodyStart + quotedNumber[1].length;
           bodyStart += quotedNumber[0].length;
@@ -1331,6 +1574,8 @@ const editorTheme = EditorView.theme({
     boxSizing: "border-box",
     width: "15px",
     height: "15px",
+    // Right-aligned in the list gutter: margins + 15px box = LIST_GUTTER
+    marginLeft: `calc(${LIST_GUTTER} - ${CHECKBOX_WIDTH})`,
     marginRight: "8px",
     verticalAlign: "-2px",
     border: "2px solid #9ca3af",
@@ -1345,21 +1590,27 @@ const editorTheme = EditorView.theme({
   ".cm-md-checkbox::before": { content: '""', position: "absolute", inset: "-9px" },
   ".cm-md-checkbox:hover": { borderColor: "#3B82F6", backgroundColor: "#eff6ff" },
   ".cm-md-checkbox.cm-md-checkbox-checked": { borderColor: "#3B82F6", backgroundColor: "#3B82F6" },
+  // Bullets in the text colour, glyph by level; margins + glyph = LIST_GUTTER
   ".cm-md-bullet": {
     display: "inline-block",
-    width: "6px",
-    height: "6px",
-    margin: "0 10px 0 4px",
+    boxSizing: "border-box",
+    width: BULLET_SIZE,
+    height: BULLET_SIZE,
+    margin: `0 ${BULLET_GAP} 0 calc(${LIST_GUTTER} - ${BULLET_SIZE} - ${BULLET_GAP})`,
     verticalAlign: "middle",
-    borderRadius: "9999px",
-    backgroundColor: "#3B82F6",
+    textIndent: "0",
   },
+  ".cm-md-bullet-disc": { borderRadius: "50%", backgroundColor: "currentColor" },
+  ".cm-md-bullet-circle": { borderRadius: "50%", border: "1.5px solid currentColor" },
+  ".cm-md-bullet-square": { backgroundColor: "currentColor", transform: "scale(0.9)" },
+  // Numbers ("1. ", "10) ") right-aligned in the gutter, so 9. and 10. start their text at the same
+  // place; white-space: pre keeps the trailing space from hanging past the right edge
   ".cm-md-ol": {
     display: "inline-block",
-    minWidth: "1.6em",
+    minWidth: LIST_GUTTER,
+    textAlign: "right",
     textIndent: "0",
-    color: "#3B82F6",
-    fontWeight: "600",
+    whiteSpace: "pre",
     fontVariantNumeric: "tabular-nums",
   },
   ".cm-md-done": { textDecoration: "line-through", color: "#9ca3af" },
@@ -1661,9 +1912,9 @@ export function MarkdownLiveEditor({
     viewRef.current?.dispatch({ effects: editableCompartment.reconfigure(editableExtensions(readOnly)) });
   }, [readOnly, editableCompartment]);
 
-  // Mirror outside changes (formatting, undo, AI edits, note switch) into the editor as a
-  // minimal change, so CodeMirror maps the caret through it instead of resetting it. Line
-  // breaks are normalised first: a "\r\n" note matches its document and is never reported
+  // Mirror outside changes (formatting, undo, AI edits, list renumbering, note switch) into the
+  // editor as minimal changes, so CodeMirror maps the caret through them instead of resetting it.
+  // Line breaks are normalised first: a "\r\n" note matches its document and is never reported
   // through onChange just for being opened.
   React.useLayoutEffect(() => {
     const view = viewRef.current;
@@ -1671,17 +1922,8 @@ export function MarkdownLiveEditor({
     const next = normalizeLineBreaks(value);
     const current = view.state.doc.toString();
     if (current !== next) {
-      let start = 0;
-      while (start < current.length && start < next.length && current[start] === next[start]) start++;
-      let endCurrent = current.length;
-      let endNext = next.length;
-      while (endCurrent > start && endNext > start && current[endCurrent - 1] === next[endNext - 1]) {
-        endCurrent--;
-        endNext--;
-      }
-
       view.dispatch({
-        changes: { from: start, to: endCurrent, insert: next.slice(start, endNext) },
+        changes: minimalChanges(current, next),
         annotations: [syncFromProps.of(true), Transaction.addToHistory.of(false)],
       });
     }
