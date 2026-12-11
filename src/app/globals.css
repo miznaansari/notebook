@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Installed to the home screen (the manifest's "standalone"): the page reaches the screen's
+   rounded corners and gesture bar, which a browser's own toolbars otherwise keep it away from */
+@custom-variant standalone (@media (display-mode: standalone));
+
 @layer base {
   :root {
     --font-outfit: 'Outfit', sans-serif;

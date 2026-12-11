@@ -3132,13 +3132,15 @@ export function NotepadModule({
 
           {/* Formatting ribbon: one row that scrolls sideways on narrow screens. Its menus are
               fixed-position layers, so the scrolling row can't clip them. On phones it sits at the
-              bottom, under the thumb and just above the keyboard, with Voice and AI beside it. */}
+              bottom, under the thumb and just above the keyboard, with Voice and AI beside it.
+              Installed to the home screen, it reaches the screen's rounded corners and gesture
+              bar, so it keeps clear of them with extra bottom and side padding. */}
           <div
             onMouseDown={keepEditorFocus}
             className={cn(
               "shrink-0 flex items-center select-none",
               isPhone
-                ? "order-last bg-white border-t border-gray-200 pl-1 pr-1.5 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]"
+                ? "order-last bg-white border-t border-gray-200 pl-1 pr-1.5 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] standalone:px-3 standalone:pb-[max(1rem,env(safe-area-inset-bottom))]"
                 : "px-2 sm:px-4 py-1 bg-[#F3F4F6] border-b-2 border-gray-200"
             )}
           >
