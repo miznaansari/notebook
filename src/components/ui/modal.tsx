@@ -71,7 +71,7 @@ export function Modal({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-md text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-all duration-200 hover:scale-110"
+            className="p-1.5 max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-h-11 max-md:min-w-11 rounded-md text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-all duration-200 hover:scale-110"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" strokeWidth={2.5} />

@@ -114,7 +114,7 @@ export function NoteLinkPicker({ notes, anchor, excludeNoteId, initialQuery = ""
             }
           }}
           placeholder="Link to note..."
-          className="flex-1 min-w-0 bg-transparent border-none outline-none text-sm font-medium text-gray-900 placeholder:text-gray-400"
+          className="flex-1 min-w-0 max-md:min-h-11 bg-transparent border-none outline-none text-sm font-medium text-gray-900 placeholder:text-gray-400"
         />
       </div>
 
@@ -131,7 +131,7 @@ export function NoteLinkPicker({ notes, anchor, excludeNoteId, initialQuery = ""
               onMouseEnter={() => setActiveIndex(index)}
               onClick={() => choose(index)}
               className={cn(
-                "w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left text-xs font-semibold transition cursor-pointer",
+                "w-full flex items-center gap-2 px-2 py-1.5 max-md:min-h-11 rounded-md text-left text-xs font-semibold transition cursor-pointer",
                 index === safeIndex ? "bg-blue-50 text-[#3B82F6]" : "text-gray-700"
               )}
             >
@@ -148,7 +148,7 @@ export function NoteLinkPicker({ notes, anchor, excludeNoteId, initialQuery = ""
         )}
       </div>
 
-      <p className="px-2.5 pt-1 pb-0.5 border-t border-gray-100 text-[10px] font-medium text-gray-400">
+      <p className="px-2.5 pt-1 pb-0.5 border-t border-gray-100 text-[10px] max-md:text-xs font-medium text-gray-400">
         ↑↓ to choose · Enter to link · Esc to close
       </p>
     </div>

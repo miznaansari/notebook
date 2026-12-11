@@ -44,7 +44,7 @@ const isGroup = (entry: AiMenuEntry): entry is AiMenuGroup =>
   entry !== "divider" && "items" in entry;
 
 const rowClass =
-  "group/row w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left text-xs font-semibold text-gray-700 hover:bg-blue-50 hover:text-[#3B82F6] focus-visible:bg-blue-50 focus-visible:text-[#3B82F6] outline-none transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
+  "group/row w-full flex items-center gap-2 px-2 py-1.5 max-md:min-h-11 max-md:px-3 rounded-md text-left text-xs font-semibold text-gray-700 hover:bg-blue-50 hover:text-[#3B82F6] focus-visible:bg-blue-50 focus-visible:text-[#3B82F6] outline-none transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
 const iconClass = "w-3.5 h-3.5 shrink-0 text-gray-400 group-hover/row:text-[#3B82F6] group-focus-visible/row:text-[#3B82F6]";
 
 // Compact AI menu: plain actions plus groups (e.g. Translate) whose options open in a
@@ -133,7 +133,7 @@ export function AiActionMenu({
     >
       <div className="flex items-start justify-between gap-2 px-2 pt-1 pb-1.5 mb-1 border-b border-gray-100">
         <div className="min-w-0">
-          <div className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-gray-400">
+          <div className="flex items-center gap-1 text-[10px] max-md:text-xs font-extrabold uppercase tracking-wider text-gray-400">
             <Sparkles className="w-3 h-3 text-[#3B82F6]" />
             <span>{title}</span>
           </div>
@@ -148,9 +148,9 @@ export function AiActionMenu({
             type="button"
             onClick={onClose}
             title="Close (Esc)"
-            className="p-0.5 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition cursor-pointer shrink-0"
+            className="p-0.5 max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-h-11 max-md:min-w-11 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition cursor-pointer shrink-0"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-3.5 h-3.5 max-md:w-5 max-md:h-5" />
           </button>
         )}
       </div>
@@ -239,7 +239,7 @@ export function AiActionMenu({
       </div>
 
       {footer && (
-        <div className="mt-1 px-2 pt-1.5 pb-0.5 border-t border-gray-100 text-[10px] text-gray-400 font-medium">
+        <div className="mt-1 px-2 pt-1.5 pb-0.5 border-t border-gray-100 text-[10px] max-md:text-xs text-gray-400 font-medium">
           {footer}
         </div>
       )}

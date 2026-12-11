@@ -183,7 +183,7 @@ export function TemplatesModule({
 
               {/* Sample Questions Preview */}
               <div className="mt-4 pt-3 border-t border-gray-100 space-y-1.5">
-                <span className="text-[10px] font-extrabold uppercase text-gray-400">
+                <span className="text-[10px] max-md:text-xs font-extrabold uppercase text-gray-400">
                   Includes:
                 </span>
                 {tpl.questions.slice(0, 3).map((q, idx) => (
@@ -193,7 +193,7 @@ export function TemplatesModule({
                   </p>
                 ))}
                 {tpl.questions.length > 3 && (
-                  <p className="text-[11px] text-[#3B82F6] font-bold">
+                  <p className="text-[11px] max-md:text-xs text-[#3B82F6] font-bold">
                     + {tpl.questions.length - 3} more questions
                   </p>
                 )}

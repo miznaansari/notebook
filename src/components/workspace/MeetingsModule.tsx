@@ -763,7 +763,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
           {/* Quick Metrics Badge Pill */}
           <div className="flex items-center gap-3 bg-gray-50 border border-gray-200/80 rounded-xl p-2.5 sm:px-4 shrink-0">
             <div className="text-left">
-              <div className="text-[11px] uppercase font-bold text-gray-400">Today&apos;s Progress</div>
+              <div className="text-[11px] max-md:text-xs uppercase font-bold text-gray-400">Today&apos;s Progress</div>
               <div className="text-base font-extrabold text-gray-900">
                 {todayCompletedCount} / {todayTotalCount}{" "}
                 <span className="text-xs font-semibold text-gray-500 font-normal">
@@ -801,9 +801,9 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                   handleQuickAdd(e);
                 }
               }}
-              className="w-full min-h-[44px] max-h-36 py-2.5 pl-4 pr-36 rounded-xl bg-[#F3F4F6] text-sm font-medium text-gray-900 placeholder:text-gray-400 border-2 border-transparent outline-none focus:bg-white focus:border-[#3B82F6] transition resize-none leading-relaxed"
+              className="w-full min-h-[44px] max-md:min-h-[88px] max-h-36 py-2.5 pl-4 pr-36 rounded-xl bg-[#F3F4F6] text-sm font-medium text-gray-900 placeholder:text-gray-400 border-2 border-transparent outline-none focus:bg-white focus:border-[#3B82F6] transition resize-none leading-relaxed"
             />
-            <div className="absolute right-2 top-1.5 flex items-center gap-1">
+            <div className="absolute right-2 top-1.5 flex items-center gap-1 max-md:gap-2">
               <VoiceMicButton
                 onInterimTranscript={(interim) => {
                   if (voiceBaseQuickTitleRef.current === null) {
@@ -837,7 +837,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
           <select
             value={quickPriority}
             onChange={(e) => setQuickPriority(e.target.value as any)}
-            className="h-11 px-3 rounded-xl bg-[#F3F4F6] text-xs font-bold text-gray-700 border-2 border-transparent outline-none focus:bg-white focus:border-[#3B82F6] cursor-pointer"
+            className="h-11 max-md:min-h-11 px-3 rounded-xl bg-[#F3F4F6] text-xs font-bold text-gray-700 border-2 border-transparent outline-none focus:bg-white focus:border-[#3B82F6] cursor-pointer"
           >
             <option value="URGENT">🔥 Urgent</option>
             <option value="HIGH">🔴 High Priority</option>
@@ -846,7 +846,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
           </select>
 
           {/* Date Selector (Defaults to Today) */}
-          <div className="flex items-center gap-1 bg-[#F3F4F6] px-2.5 rounded-xl border-2 border-transparent focus-within:bg-white focus-within:border-[#3B82F6]">
+          <div className="flex items-center gap-1 bg-[#F3F4F6] px-2.5 max-md:px-3 rounded-xl border-2 border-transparent focus-within:bg-white focus-within:border-[#3B82F6]">
             <Calendar className="w-3.5 h-3.5 text-gray-400 shrink-0" />
             <input
               type="date"
@@ -862,7 +862,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
             <select
               value={quickMeetingId}
               onChange={(e) => setQuickMeetingId(e.target.value)}
-              className="h-11 px-3 rounded-xl bg-[#F3F4F6] text-xs font-medium text-gray-600 border-2 border-transparent outline-none focus:bg-white focus:border-[#3B82F6] max-w-[150px] truncate cursor-pointer"
+              className="h-11 max-md:min-h-11 px-3 rounded-xl bg-[#F3F4F6] text-xs font-medium text-gray-600 border-2 border-transparent outline-none focus:bg-white focus:border-[#3B82F6] max-w-[150px] truncate cursor-pointer"
             >
               <option value="">No Meeting Link</option>
               {meetings.map((m) => (
@@ -910,7 +910,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
         {/* ========================================================================= */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 rounded-xl border border-gray-200">
           {/* Status Filter Tabs */}
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1.5 max-md:gap-2 flex-wrap">
             {[
               { id: "ALL", label: `All (${totalCount})` },
               { id: "PENDING", label: `Pending (${pendingCount})` },
@@ -921,7 +921,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                 type="button"
                 onClick={() => setFilter(tab.id as any)}
                 className={cn(
-                  "px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer",
+                  "px-3 py-1.5 max-md:min-h-9 rounded-lg text-xs font-bold transition cursor-pointer",
                   filter === tab.id
                     ? "bg-gray-900 text-white shadow-xs"
                     : "text-gray-600 hover:bg-gray-100"
@@ -934,7 +934,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
 
           {/* Date Quick Jump Filter */}
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-lg p-1">
+            <div className="flex items-center gap-1 max-md:gap-2 max-md:flex-wrap bg-gray-50 border border-gray-200 rounded-lg p-1">
               {[
                 { id: "ALL", label: "All Dates" },
                 { id: "TODAY", label: "Today" },
@@ -947,7 +947,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                   type="button"
                   onClick={() => setDateFilter(d.id as any)}
                   className={cn(
-                    "px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer",
+                    "px-2.5 py-1 max-md:min-h-9 rounded-md text-[11px] max-md:text-xs font-bold transition cursor-pointer",
                     dateFilter === d.id
                       ? "bg-blue-600 text-white shadow-xs"
                       : "text-gray-600 hover:bg-gray-200/60"
@@ -966,7 +966,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                 placeholder="Search tasks..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-8 pl-8 pr-3 rounded-lg bg-[#F9FAFB] text-xs font-medium text-gray-900 placeholder:text-gray-400 border border-gray-200 outline-none focus:bg-white focus:border-[#3B82F6]"
+                className="w-full h-8 max-md:min-h-11 pl-8 pr-3 rounded-lg bg-[#F9FAFB] text-xs font-medium text-gray-900 placeholder:text-gray-400 border border-gray-200 outline-none focus:bg-white focus:border-[#3B82F6]"
               />
             </div>
 
@@ -981,7 +981,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                 setModalDueDate(todayStr);
                 setIsAddModalOpen(true);
               }}
-              className="h-8 text-xs font-bold"
+              className="h-8 max-md:min-h-11 text-xs font-bold"
             >
               <Plus className="w-3.5 h-3.5 mr-1" />
               <span>Add</span>
@@ -1029,7 +1029,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                         </h2>
                         <span
                           className={cn(
-                            "text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full border",
+                            "text-[10px] max-md:text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full border",
                             header.badgeColor
                           )}
                         >
@@ -1072,7 +1072,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                           setQuickDueDate(dateKey !== "UNDATED" ? dateKey : todayStr);
                           toast.info(`Ready to add task for ${header.title}`);
                         }}
-                        className="text-xs font-bold text-blue-600 hover:underline cursor-pointer"
+                        className="text-xs font-bold text-blue-600 hover:underline cursor-pointer max-md:inline-flex max-md:items-center max-md:min-h-11 max-md:px-3"
                       >
                         + Add task for this date
                       </button>
@@ -1094,7 +1094,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                             <button
                               type="button"
                               onClick={() => handleToggleTask(task.id, task.status)}
-                              className="mt-0.5 text-gray-400 hover:text-blue-600 active:scale-95 transition shrink-0 cursor-pointer"
+                              className="mt-0.5 text-gray-400 hover:text-blue-600 active:scale-95 transition shrink-0 cursor-pointer max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-h-11 max-md:min-w-11 max-md:-mt-2 max-md:-ml-2"
                               title={isCompleted ? "Mark as Incomplete" : "Mark as Completed"}
                             >
                               {isCompleted ? (
@@ -1116,7 +1116,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                                 </span>
                                 {getPriorityBadge(task.priority)}
                                 {task.meeting && (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-md">
+                                  <span className="inline-flex items-center gap-1 text-[10px] max-md:text-[11px] font-semibold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-md">
                                     <Tag className="w-2.5 h-2.5" />
                                     {task.meeting.title}
                                   </span>
@@ -1137,7 +1137,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                           </div>
 
                           {/* Right: Actions (Edit / Delete) */}
-                          <div className="flex items-center gap-1 opacity-80 sm:opacity-0 group-hover:opacity-100 transition shrink-0">
+                          <div className="flex items-center gap-1 max-md:gap-2 opacity-80 sm:opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition shrink-0">
                             <button
                               type="button"
                               onClick={() => {
@@ -1152,17 +1152,17 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                                 setEditStatus(task.status);
                               }}
                               title="Edit Task"
-                              className="p-1.5 text-gray-400 hover:text-gray-900 rounded-lg hover:bg-gray-100 transition cursor-pointer"
+                              className="p-1.5 text-gray-400 hover:text-gray-900 rounded-lg hover:bg-gray-100 transition cursor-pointer max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-h-11 max-md:min-w-11"
                             >
-                              <Edit2 className="w-3.5 h-3.5" />
+                              <Edit2 className="w-3.5 h-3.5 max-md:w-5 max-md:h-5" />
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDeleteTask(task.id)}
                               title="Delete Task"
-                              className="p-1.5 text-gray-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition cursor-pointer"
+                              className="p-1.5 text-gray-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition cursor-pointer max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-h-11 max-md:min-w-11"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-3.5 h-3.5 max-md:w-5 max-md:h-5" />
                             </button>
                           </div>
                         </div>
@@ -1220,7 +1220,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
               </div>
 
               {/* Format Selector Tabs */}
-              <div className="flex items-center gap-1 p-1 rounded-xl bg-gray-100 border border-gray-200">
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-gray-100 border border-gray-200 max-md:flex-col max-md:items-stretch">
                 {[
                   { id: "overview", label: "🏆 Accomplishments & Deliverables", icon: Award },
                   { id: "whatsapp", label: "💬 WhatsApp / Slack Standup", icon: MessageSquare },
@@ -1234,7 +1234,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                       type="button"
                       onClick={() => setActiveSummaryTab(tab.id as any)}
                       className={cn(
-                        "flex-1 py-2 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer",
+                        "flex-1 py-2 px-2.5 max-md:min-h-11 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer",
                         isActive
                           ? "bg-white text-gray-900 shadow-xs"
                           : "text-gray-600 hover:text-gray-900"
@@ -1295,7 +1295,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
               {/* Tab 2: WhatsApp / Slack Format */}
               {activeSummaryTab === "whatsapp" && (
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between max-md:flex-wrap max-md:gap-2">
                     <span className="text-xs font-bold text-gray-700">Team Chat Standup Format</span>
                     <button
                       type="button"
@@ -1303,7 +1303,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                         navigator.clipboard.writeText(summaryData.slackWhatsappFormat);
                         toast.success("Standup copied to clipboard! 📋");
                       }}
-                      className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
+                      className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer max-md:min-h-11 max-md:px-3"
                     >
                       <Copy className="w-3.5 h-3.5" />
                       <span>Copy for Slack / WhatsApp</span>
@@ -1318,7 +1318,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
               {/* Tab 3: Client Status Email */}
               {activeSummaryTab === "email" && (
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between max-md:flex-wrap max-md:gap-2">
                     <span className="text-xs font-bold text-gray-700">Executive Client Update Email</span>
                     <button
                       type="button"
@@ -1326,7 +1326,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                         navigator.clipboard.writeText(summaryData.clientEmailFormat);
                         toast.success("Email draft copied to clipboard! ✉️");
                       }}
-                      className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
+                      className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer max-md:min-h-11 max-md:px-3"
                     >
                       <Copy className="w-3.5 h-3.5" />
                       <span>Copy Email Draft</span>
@@ -1339,7 +1339,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
               )}
 
               {/* Footer Actions */}
-              <div className="flex items-center justify-between pt-3 border-t border-gray-200">
+              <div className="flex items-center justify-between max-md:flex-wrap max-md:gap-2 pt-3 border-t border-gray-200">
                 <Button
                   type="button"
                   variant="outline"
@@ -1410,12 +1410,12 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                         setAiRawText(t.text);
                         toast.info(`Loaded ${t.label}`);
                       }}
-                      className="text-left p-2.5 rounded-xl border border-gray-200 hover:border-amber-400 hover:bg-amber-50/50 transition cursor-pointer group"
+                      className="text-left p-2.5 max-md:min-h-11 rounded-xl border border-gray-200 hover:border-amber-400 hover:bg-amber-50/50 transition cursor-pointer group"
                     >
                       <div className="text-xs font-bold text-gray-900 group-hover:text-amber-800">
                         {t.label}
                       </div>
-                      <div className="text-[10px] text-gray-500 line-clamp-1">{t.description}</div>
+                      <div className="text-[10px] max-md:text-xs text-gray-500 line-clamp-1">{t.description}</div>
                     </button>
                   ))}
                 </div>
@@ -1452,7 +1452,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                   placeholder={`Paste any unstructured text here, for example:\n\nBulk account import option not working.\nSkip onboarding not working\nIs email validation system live?\nIf user is not registered and another user want to invite then in that case user should receive invitation email.`}
                   value={aiRawText}
                   onChange={(e) => setAiRawText(e.target.value)}
-                  className="w-full p-3.5 rounded-xl bg-[#F9FAFB] text-sm font-medium text-gray-900 placeholder:text-gray-400 border-2 border-gray-200 outline-none focus:bg-white focus:border-[#3B82F6] transition resize-y font-mono"
+                  className="w-full max-md:min-h-[88px] p-3.5 rounded-xl bg-[#F9FAFB] text-sm font-medium text-gray-900 placeholder:text-gray-400 border-2 border-gray-200 outline-none focus:bg-white focus:border-[#3B82F6] transition resize-y font-mono"
                 />
               </div>
 
@@ -1472,7 +1472,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                     <select
                       value={aiDefaultMeetingId}
                       onChange={(e) => setAiDefaultMeetingId(e.target.value)}
-                      className="w-full h-10 px-3 rounded-lg border border-gray-200 text-xs font-medium text-gray-800 outline-none focus:border-blue-500"
+                      className="w-full h-10 max-md:min-h-11 px-3 rounded-lg border border-gray-200 text-xs font-medium text-gray-800 outline-none focus:border-blue-500"
                     >
                       <option value="">None</option>
                       {meetings.map((m) => (
@@ -1486,7 +1486,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-200">
+              <div className="flex items-center justify-end gap-2 max-md:flex-wrap pt-2 border-t border-gray-200">
                 <Button type="button" variant="outline" onClick={() => setIsAiModalOpen(false)}>
                   Cancel
                 </Button>
@@ -1514,7 +1514,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
           ) : (
             /* Step 2: Review & Bulk Add */
             <div className="space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-gray-200">
+              <div className="flex items-center justify-between max-md:flex-wrap max-md:gap-2 pb-2 border-b border-gray-200">
                 <div className="text-xs font-bold text-gray-800">
                   Select and review extracted tasks before creating ({draftTasks.filter((t) => t.selected).length} selected)
                 </div>
@@ -1522,7 +1522,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                   <button
                     type="button"
                     onClick={() => setDraftTasks((prev) => prev.map((t) => ({ ...t, selected: true })))}
-                    className="text-xs font-bold text-blue-600 hover:underline cursor-pointer"
+                    className="text-xs font-bold text-blue-600 hover:underline cursor-pointer max-md:inline-flex max-md:items-center max-md:min-h-11 max-md:px-2"
                   >
                     Select All
                   </button>
@@ -1530,7 +1530,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                   <button
                     type="button"
                     onClick={() => setDraftTasks((prev) => prev.map((t) => ({ ...t, selected: false })))}
-                    className="text-xs font-bold text-gray-500 hover:underline cursor-pointer"
+                    className="text-xs font-bold text-gray-500 hover:underline cursor-pointer max-md:inline-flex max-md:items-center max-md:min-h-11 max-md:px-2"
                   >
                     Deselect All
                   </button>
@@ -1548,16 +1548,19 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                         : "bg-gray-50 border-gray-200 opacity-60"
                     )}
                   >
-                    <input
-                      type="checkbox"
-                      checked={draft.selected}
-                      onChange={(e) =>
-                        setDraftTasks((prev) =>
-                          prev.map((t) => (t.id === draft.id ? { ...t, selected: e.target.checked } : t))
-                        )
-                      }
-                      className="mt-1 h-4 w-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
-                    />
+                    {/* The label gives the checkbox a 44px tap area on phones */}
+                    <label className="shrink-0 flex cursor-pointer max-md:p-3 max-md:-m-3">
+                      <input
+                        type="checkbox"
+                        checked={draft.selected}
+                        onChange={(e) =>
+                          setDraftTasks((prev) =>
+                            prev.map((t) => (t.id === draft.id ? { ...t, selected: e.target.checked } : t))
+                          )
+                        }
+                        className="mt-1 h-4 w-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
+                      />
+                    </label>
 
                     <div className="flex-1 space-y-1.5 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -1579,7 +1582,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                               )
                             )
                           }
-                          className="h-8 px-2 rounded-md border border-gray-200 text-xs font-bold bg-white cursor-pointer"
+                          className="h-8 max-md:min-h-11 px-2 max-md:px-3 rounded-md border border-gray-200 text-xs font-bold bg-white cursor-pointer"
                         >
                           <option value="URGENT">🔥 Urgent</option>
                           <option value="HIGH">🔴 High</option>
@@ -1600,7 +1603,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                             )
                           }
                           placeholder="Task details..."
-                          className="w-full h-7 px-2 text-[11px] text-gray-600 bg-white/80 rounded border border-gray-200"
+                          className="w-full h-7 max-md:min-h-11 px-2 max-md:px-3 text-[11px] text-gray-600 bg-white/80 rounded border border-gray-200"
                         />
                       )}
                     </div>
@@ -1608,7 +1611,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                 ))}
               </div>
 
-              <div className="flex items-center justify-between pt-3 border-t border-gray-200">
+              <div className="flex items-center justify-between max-md:flex-wrap max-md:gap-2 pt-3 border-t border-gray-200">
                 <Button
                   type="button"
                   variant="outline"
@@ -1669,7 +1672,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                 placeholder="Optional context, steps to reproduce, or deliverable outcome..."
                 value={modalDesc}
                 onChange={(e) => setModalDesc(e.target.value)}
-                className="w-full p-2.5 rounded-lg border border-gray-200 text-xs text-gray-900 outline-none focus:border-blue-500"
+                className="w-full max-md:min-h-[88px] p-2.5 rounded-lg border border-gray-200 text-xs text-gray-900 outline-none focus:border-blue-500"
               />
             </div>
 
@@ -1679,7 +1682,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                 <select
                   value={modalPriority}
                   onChange={(e) => setModalPriority(e.target.value as any)}
-                  className="w-full h-10 px-3 rounded-lg border border-gray-200 text-xs font-bold text-gray-800 bg-white"
+                  className="w-full h-10 max-md:min-h-11 px-3 rounded-lg border border-gray-200 text-xs font-bold text-gray-800 bg-white"
                 >
                   <option value="URGENT">🔥 Urgent</option>
                   <option value="HIGH">🔴 High</option>
@@ -1704,7 +1707,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                 <select
                   value={modalMeetingId}
                   onChange={(e) => setModalMeetingId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-lg border border-gray-200 text-xs text-gray-800 bg-white"
+                  className="w-full h-10 max-md:min-h-11 px-3 rounded-lg border border-gray-200 text-xs text-gray-800 bg-white"
                 >
                   <option value="">None</option>
                   {meetings.map((m) => (
@@ -1753,7 +1756,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                 rows={3}
                 value={editDesc}
                 onChange={(e) => setEditDesc(e.target.value)}
-                className="w-full p-2.5 rounded-lg border border-gray-200 text-xs text-gray-900 outline-none focus:border-blue-500"
+                className="w-full max-md:min-h-[88px] p-2.5 rounded-lg border border-gray-200 text-xs text-gray-900 outline-none focus:border-blue-500"
               />
             </div>
 
@@ -1763,7 +1766,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                 <select
                   value={editStatus}
                   onChange={(e) => setEditStatus(e.target.value as any)}
-                  className="w-full h-10 px-2.5 rounded-lg border border-gray-200 text-xs font-bold bg-white"
+                  className="w-full h-10 max-md:min-h-11 max-md:px-3 px-2.5 rounded-lg border border-gray-200 text-xs font-bold bg-white"
                 >
                   <option value="PENDING">Pending</option>
                   <option value="IN_PROGRESS">In Progress</option>
@@ -1776,7 +1779,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                 <select
                   value={editPriority}
                   onChange={(e) => setEditPriority(e.target.value as any)}
-                  className="w-full h-10 px-2.5 rounded-lg border border-gray-200 text-xs font-bold bg-white"
+                  className="w-full h-10 max-md:min-h-11 max-md:px-3 px-2.5 rounded-lg border border-gray-200 text-xs font-bold bg-white"
                 >
                   <option value="URGENT">🔥 Urgent</option>
                   <option value="HIGH">🔴 High</option>
@@ -1801,7 +1804,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
                 <select
                   value={editMeetingId}
                   onChange={(e) => setEditMeetingId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-lg border border-gray-200 text-xs text-gray-800 bg-white"
+                  className="w-full h-10 max-md:min-h-11 px-3 rounded-lg border border-gray-200 text-xs text-gray-800 bg-white"
                 >
                   <option value="">None</option>
                   {meetings.map((m) => (
@@ -1813,7 +1816,7 @@ Schedule follow-up sprint demo for next Tuesday 4 PM.`,
               </div>
             )}
 
-            <div className="flex items-center justify-between pt-2 border-t border-gray-200">
+            <div className="flex items-center justify-between max-md:flex-wrap max-md:gap-2 pt-2 border-t border-gray-200">
               <Button
                 type="button"
                 variant="danger"

@@ -95,7 +95,7 @@ function LoginForm() {
         <button
           type="button"
           onClick={fillDemoAccount}
-          className="text-xs font-bold text-[#3B82F6] hover:underline cursor-pointer"
+          className="text-xs font-bold text-[#3B82F6] hover:underline cursor-pointer max-md:min-h-11 max-md:px-3"
         >
           Fill Sample Credentials (admin@notepad.dev)
         </button>
@@ -142,7 +142,7 @@ export default function LoginPage() {
           Don't have an account?{" "}
           <Link
             href="/register"
-            className="text-[#3B82F6] hover:underline font-extrabold"
+            className="text-[#3B82F6] hover:underline font-extrabold max-md:inline-flex max-md:items-center max-md:min-h-11 max-md:px-1"
           >
             Create an account free
           </Link>

@@ -526,7 +526,7 @@ function Workspace({ user }: { user: SessionUser }) {
             {firstSyncFailed && (
               <div className="px-4 py-2 bg-amber-50 border-b border-amber-100 text-xs font-semibold text-amber-900 flex items-center justify-between gap-2 shrink-0">
                 <span>Couldn&apos;t download your notes. Check your connection.</span>
-                <button type="button" onClick={() => sync.syncNow()} className="font-bold underline cursor-pointer">
+                <button type="button" onClick={() => sync.syncNow()} className="font-bold underline cursor-pointer max-md:inline-flex max-md:items-center max-md:min-h-11 max-md:px-3">
                   Retry
                 </button>
               </div>
@@ -726,13 +726,13 @@ function Workspace({ user }: { user: SessionUser }) {
             <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">
               Workspace Accent Color
             </label>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 max-md:flex-wrap">
               {PROJECT_COLORS.map((col) => (
                 <button
                   key={col}
                   type="button"
                   onClick={() => setProjectColor(col)}
-                  className="w-8 h-8 rounded-full transition-transform duration-200 hover:scale-125 cursor-pointer flex items-center justify-center"
+                  className="w-8 h-8 rounded-full transition-transform duration-200 hover:scale-125 cursor-pointer flex items-center justify-center max-md:relative max-md:after:content-[''] max-md:after:absolute max-md:after:-inset-1.5"
                   style={{
                     backgroundColor: col,
                     outline: projectColor === col ? "3px solid #111827" : "none",
@@ -796,13 +796,13 @@ function Workspace({ user }: { user: SessionUser }) {
             <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">
               Accent Color
             </label>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 max-md:flex-wrap">
               {PROJECT_COLORS.map((col) => (
                 <button
                   key={col}
                   type="button"
                   onClick={() => setProjectColor(col)}
-                  className="w-8 h-8 rounded-full transition-transform duration-200 hover:scale-125 cursor-pointer"
+                  className="w-8 h-8 rounded-full transition-transform duration-200 hover:scale-125 cursor-pointer max-md:relative max-md:after:content-[''] max-md:after:absolute max-md:after:-inset-1.5"
                   style={{
                     backgroundColor: col,
                     outline: projectColor === col ? "3px solid #111827" : "none",
@@ -817,11 +817,11 @@ function Workspace({ user }: { user: SessionUser }) {
           <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
             <div>
               <p className="text-xs font-bold text-gray-900">Archive this project</p>
-              <p className="text-[11px] text-gray-500">
+              <p className="text-[11px] max-md:text-xs text-gray-500">
                 Archived projects are hidden from the active list but can be restored anytime.
               </p>
             </div>
-            <label className="relative inline-flex items-center cursor-pointer">
+            <label className="relative inline-flex items-center cursor-pointer max-md:after:content-[''] max-md:after:absolute max-md:after:-inset-3">
               <input
                 type="checkbox"
                 checked={projectIsArchived}
@@ -914,7 +914,7 @@ export default function WorkspacePage() {
                 setAuthUnreachable(false);
                 setAuthAttempt((n) => n + 1);
               }}
-              className="font-bold text-[#3B82F6] cursor-pointer"
+              className="font-bold text-[#3B82F6] cursor-pointer max-md:inline-flex max-md:items-center max-md:min-h-11 max-md:px-3"
             >
               Retry
             </button>

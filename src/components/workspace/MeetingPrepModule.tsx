@@ -799,7 +799,7 @@ export function MeetingPrepModule({
                 handleAddQuickQuestion(e);
               }
             }}
-            className="w-full min-h-[44px] max-h-36 py-2.5 pl-4 pr-36 rounded-xl bg-[#F3F4F6] text-sm font-medium text-gray-900 placeholder:text-gray-400 border-2 border-transparent outline-none focus:bg-white focus:border-[#3B82F6] transition disabled:opacity-50 resize-none leading-relaxed"
+            className="w-full min-h-[44px] max-h-36 py-2.5 pl-4 pr-36 rounded-xl bg-[#F3F4F6] text-sm font-medium text-gray-900 placeholder:text-gray-400 border-2 border-transparent outline-none focus:bg-white focus:border-[#3B82F6] transition disabled:opacity-50 resize-none leading-relaxed max-md:min-h-[88px]"
           />
           <div className="absolute right-2 top-1.5 flex items-center gap-1">
             <VoiceMicButton
@@ -907,19 +907,19 @@ export function MeetingPrepModule({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           {/* Search bar */}
           <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-3" />
+            <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-3 max-md:top-[15px]" />
             <input
               type="text"
               placeholder="Search agenda questions or category..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-9 pl-8 pr-4 rounded-lg bg-[#F3F4F6] text-xs font-medium text-gray-900 placeholder:text-gray-400 border-2 border-transparent outline-none focus:bg-white focus:border-[#3B82F6] transition"
+              className="w-full h-9 max-md:min-h-11 pl-8 pr-4 rounded-lg bg-[#F3F4F6] text-xs font-medium text-gray-900 placeholder:text-gray-400 border-2 border-transparent outline-none focus:bg-white focus:border-[#3B82F6] transition"
             />
           </div>
 
           {/* Date Filter Pills */}
-          <div className="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0">
-            <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mr-1 shrink-0 flex items-center gap-1">
+          <div className="flex items-center gap-1 max-md:gap-2 overflow-x-auto pb-1 md:pb-0">
+            <span className="text-[11px] max-md:text-xs font-bold text-gray-500 uppercase tracking-wider mr-1 shrink-0 flex items-center gap-1">
               <Calendar className="w-3 h-3" /> Date:
             </span>
             {[
@@ -934,7 +934,7 @@ export function MeetingPrepModule({
                 type="button"
                 onClick={() => setDateFilter(tab.id)}
                 className={cn(
-                  "px-2.5 py-1 rounded-lg text-xs font-bold transition shrink-0 cursor-pointer",
+                  "px-2.5 py-1 rounded-lg text-xs font-bold transition shrink-0 cursor-pointer max-md:min-h-9 max-md:px-3",
                   dateFilter === tab.id
                     ? "bg-[#3B82F6] text-white shadow-xs"
                     : "bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-900"
@@ -947,15 +947,15 @@ export function MeetingPrepModule({
         </div>
 
         {/* Category Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pt-1 border-t border-gray-100">
-          <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mr-1 shrink-0 flex items-center gap-1">
+        <div className="flex items-center gap-1.5 max-md:gap-2 overflow-x-auto pt-1 border-t border-gray-100">
+          <span className="text-[11px] max-md:text-xs font-bold text-gray-500 uppercase tracking-wider mr-1 shrink-0 flex items-center gap-1">
             <Filter className="w-3 h-3" /> Category:
           </span>
           <button
             type="button"
             onClick={() => setCategoryFilter("ALL")}
             className={cn(
-              "px-2.5 py-1 rounded-lg text-xs font-bold transition shrink-0 cursor-pointer",
+              "px-2.5 py-1 rounded-lg text-xs font-bold transition shrink-0 cursor-pointer max-md:min-h-9 max-md:px-3",
               categoryFilter === "ALL"
                 ? "bg-gray-900 text-white shadow-xs"
                 : "bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-900"
@@ -972,7 +972,7 @@ export function MeetingPrepModule({
                 type="button"
                 onClick={() => setCategoryFilter(cat)}
                 className={cn(
-                  "px-2.5 py-1 rounded-lg text-xs font-bold transition shrink-0 cursor-pointer flex items-center gap-1",
+                  "px-2.5 py-1 rounded-lg text-xs font-bold transition shrink-0 cursor-pointer flex items-center gap-1 max-md:min-h-9 max-md:px-3",
                   categoryFilter === cat
                     ? "bg-blue-600 text-white shadow-xs"
                     : "bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-900"
@@ -980,7 +980,7 @@ export function MeetingPrepModule({
               >
                 <span>{cat}</span>
                 <span className={cn(
-                  "text-[10px] px-1.5 py-0.2 rounded-full",
+                  "text-[10px] max-md:text-[11px] px-1.5 py-0.2 rounded-full",
                   categoryFilter === cat ? "bg-blue-700 text-white" : "bg-gray-200 text-gray-700"
                 )}>
                   {count}
@@ -1022,7 +1022,7 @@ export function MeetingPrepModule({
               setDateFilter("ALL");
               setSearchQuery("");
             }}
-            className="text-xs font-bold text-blue-600 hover:underline mt-2 cursor-pointer"
+            className="text-xs font-bold text-blue-600 hover:underline mt-2 cursor-pointer max-md:min-h-11 max-md:px-3 max-md:inline-flex max-md:items-center"
           >
             Reset Filters
           </button>
@@ -1057,7 +1057,7 @@ export function MeetingPrepModule({
                       </h3>
                       <span
                         className={cn(
-                          "text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full border",
+                          "text-[10px] max-md:text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full border",
                           header.badgeColor
                         )}
                       >
@@ -1157,18 +1157,21 @@ export function MeetingPrepModule({
                                     <GripVertical className="w-4 h-4" />
                                   </div>
 
-                                  <input
-                                    type="checkbox"
-                                    checked={q.status === "ANSWERED" || q.status === "ASKED"}
-                                    onChange={() => handleToggleDiscussed(q.id, q.status)}
-                                    disabled={isDeleting}
-                                    title={
-                                      q.status === "ANSWERED"
-                                        ? "Marked Discussed (Click to mark Pending)"
-                                        : "Click to mark as Discussed"
-                                    }
-                                    className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 mt-1 cursor-pointer shrink-0"
-                                  />
+                                  {/* The label gives the checkbox a 44px tap area on phones */}
+                                  <label className="shrink-0 flex cursor-pointer max-md:p-3 max-md:-m-3">
+                                    <input
+                                      type="checkbox"
+                                      checked={q.status === "ANSWERED" || q.status === "ASKED"}
+                                      onChange={() => handleToggleDiscussed(q.id, q.status)}
+                                      disabled={isDeleting}
+                                      title={
+                                        q.status === "ANSWERED"
+                                          ? "Marked Discussed (Click to mark Pending)"
+                                          : "Click to mark as Discussed"
+                                      }
+                                      className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 mt-1 cursor-pointer shrink-0"
+                                    />
+                                  </label>
 
                                   <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2 flex-wrap mb-1">
@@ -1184,7 +1187,7 @@ export function MeetingPrepModule({
                                       </p>
                                       <span
                                         className={cn(
-                                          "text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded shrink-0",
+                                          "text-[10px] max-md:text-[11px] font-extrabold uppercase px-1.5 py-0.5 rounded shrink-0",
                                           q.priority === "URGENT"
                                             ? "bg-red-100 text-red-700"
                                             : q.priority === "HIGH"
@@ -1203,7 +1206,7 @@ export function MeetingPrepModule({
                                     )}
                                     {q.answers && q.answers.length > 0 && (
                                       <div className="mt-2 pl-3 border-l-2 border-emerald-500">
-                                        <span className="text-[10px] font-extrabold uppercase text-emerald-800">
+                                        <span className="text-[10px] max-md:text-xs font-extrabold uppercase text-emerald-800">
                                           Latest Decision:
                                         </span>
                                         <p className="text-xs text-emerald-900 font-medium whitespace-pre-wrap break-words">
@@ -1215,26 +1218,26 @@ export function MeetingPrepModule({
                                 </div>
 
                                 {/* Right Action Controls: Reorder Up/Down, Status, Edit, Delete */}
-                                <div className="shrink-0 flex items-center justify-between sm:justify-end gap-1.5 pt-2 sm:pt-0 border-t border-gray-100 sm:border-0 w-full sm:w-auto">
+                                <div className="shrink-0 flex items-center justify-between sm:justify-end gap-1.5 pt-2 sm:pt-0 border-t border-gray-100 sm:border-0 w-full sm:w-auto max-md:flex-wrap max-md:gap-2">
                                   {/* 1-Tap Reorder Buttons */}
-                                  <div className="flex items-center sm:flex-col sm:-my-1 gap-1 sm:gap-0">
+                                  <div className="flex items-center sm:flex-col sm:-my-1 gap-1 sm:gap-0 max-md:gap-2">
                                     <button
                                       type="button"
                                       disabled={isDeleting || isFirstInCategory}
                                       onClick={() => handleMoveQuestion(q.id, "up", categoryName)}
                                       title="Move up in agenda"
-                                      className="p-1 sm:p-0.5 text-gray-400 hover:text-blue-600 disabled:opacity-20 transition bg-gray-50 sm:bg-transparent rounded"
+                                      className="p-1 sm:p-0.5 text-gray-400 hover:text-blue-600 disabled:opacity-20 transition bg-gray-50 sm:bg-transparent rounded max-md:min-h-11 max-md:min-w-11 max-md:inline-flex max-md:items-center max-md:justify-center"
                                     >
-                                      <ChevronUp className="w-3.5 h-3.5" />
+                                      <ChevronUp className="w-3.5 h-3.5 max-md:w-5 max-md:h-5" />
                                     </button>
                                     <button
                                       type="button"
                                       disabled={isDeleting || isLastInCategory}
                                       onClick={() => handleMoveQuestion(q.id, "down", categoryName)}
                                       title="Move down in agenda"
-                                      className="p-1 sm:p-0.5 text-gray-400 hover:text-blue-600 disabled:opacity-20 transition bg-gray-50 sm:bg-transparent rounded"
+                                      className="p-1 sm:p-0.5 text-gray-400 hover:text-blue-600 disabled:opacity-20 transition bg-gray-50 sm:bg-transparent rounded max-md:min-h-11 max-md:min-w-11 max-md:inline-flex max-md:items-center max-md:justify-center"
                                     >
-                                      <ChevronDown className="w-3.5 h-3.5" />
+                                      <ChevronDown className="w-3.5 h-3.5 max-md:w-5 max-md:h-5" />
                                     </button>
                                   </div>
 
@@ -1243,7 +1246,7 @@ export function MeetingPrepModule({
                                     disabled={isDeleting}
                                     onChange={(e) => handleStatusChange(q.id, e.target.value)}
                                     className={cn(
-                                      "h-7 px-2 rounded text-[11px] font-bold border-none outline-none cursor-pointer transition",
+                                      "h-7 px-2 max-md:min-h-11 max-md:px-3 rounded text-[11px] font-bold border-none outline-none cursor-pointer transition",
                                       q.status === "ANSWERED"
                                         ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
                                         : q.status === "NEED_FOLLOWUP"
@@ -1257,16 +1260,16 @@ export function MeetingPrepModule({
                                     <option value="NEED_FOLLOWUP">Need Follow-up</option>
                                   </select>
 
-                                  <div className="flex items-center gap-0.5">
+                                  <div className="flex items-center gap-0.5 max-md:gap-2">
                                     {/* Edit Button */}
                                     <button
                                       type="button"
                                       disabled={isDeleting}
                                       onClick={() => handleOpenEditModal(q)}
                                       title="Edit question details & date"
-                                      className="p-1.5 rounded text-gray-500 hover:text-blue-600 hover:bg-blue-50 transition cursor-pointer"
+                                      className="p-1.5 rounded text-gray-500 hover:text-blue-600 hover:bg-blue-50 transition cursor-pointer max-md:min-h-11 max-md:min-w-11 max-md:inline-flex max-md:items-center max-md:justify-center"
                                     >
-                                      <Edit2 className="w-3.5 h-3.5" />
+                                      <Edit2 className="w-3.5 h-3.5 max-md:w-5 max-md:h-5" />
                                     </button>
 
                                     {/* Remove from Agenda button */}
@@ -1275,9 +1278,9 @@ export function MeetingPrepModule({
                                       disabled={isDeleting}
                                       onClick={() => handleRemoveFromAgenda(q.id)}
                                       title="Remove from meeting agenda (Keep question in Client Q&A)"
-                                      className="p-1.5 rounded text-gray-400 hover:text-amber-700 hover:bg-amber-50 transition cursor-pointer"
+                                      className="p-1.5 rounded text-gray-400 hover:text-amber-700 hover:bg-amber-50 transition cursor-pointer max-md:min-h-11 max-md:min-w-11 max-md:inline-flex max-md:items-center max-md:justify-center"
                                     >
-                                      <X className="w-3.5 h-3.5" />
+                                      <X className="w-3.5 h-3.5 max-md:w-5 max-md:h-5" />
                                     </button>
 
                                     {/* Delete Question (Soft Delete) */}
@@ -1286,12 +1289,12 @@ export function MeetingPrepModule({
                                       disabled={isDeleting}
                                       onClick={() => handleDeleteQuestion(q.id)}
                                       title="Delete question permanently (Soft delete)"
-                                      className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
+                                      className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer max-md:min-h-11 max-md:min-w-11 max-md:inline-flex max-md:items-center max-md:justify-center"
                                     >
                                       {isDeleting ? (
-                                        <Loader2 className="w-3.5 h-3.5 animate-spin text-red-600" />
+                                        <Loader2 className="w-3.5 h-3.5 max-md:w-5 max-md:h-5 animate-spin text-red-600" />
                                       ) : (
-                                        <Trash2 className="w-3.5 h-3.5" />
+                                        <Trash2 className="w-3.5 h-3.5 max-md:w-5 max-md:h-5" />
                                       )}
                                     </button>
                                   </div>
@@ -1313,7 +1316,7 @@ export function MeetingPrepModule({
                               el.scrollIntoView({ behavior: "smooth", block: "center" });
                             }
                           }}
-                          className="w-full py-2 px-3 border border-dashed border-gray-300 rounded-lg text-[11px] font-bold text-gray-500 hover:text-blue-600 hover:border-blue-400 hover:bg-blue-50/50 flex items-center justify-center gap-1.5 transition cursor-pointer mt-1"
+                          className="w-full py-2 px-3 border border-dashed border-gray-300 rounded-lg text-[11px] font-bold text-gray-500 hover:text-blue-600 hover:border-blue-400 hover:bg-blue-50/50 flex items-center justify-center gap-1.5 transition cursor-pointer mt-1 max-md:min-h-11 max-md:text-xs"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>Add question to {categoryName} ({dateKey === todayStr ? "Today" : dateKey})</span>
@@ -1431,7 +1434,7 @@ export function MeetingPrepModule({
                   placeholder="Enter custom category name..."
                   value={editCustomCatInput}
                   onChange={(e) => setEditCustomCatInput(e.target.value)}
-                  className="w-full h-10 px-3 mt-2 rounded-md bg-white border-2 border-blue-400 text-sm font-semibold text-gray-900 outline-none"
+                  className="w-full h-10 max-md:min-h-11 px-3 mt-2 rounded-md bg-white border-2 border-blue-400 text-sm font-semibold text-gray-900 outline-none"
                   autoFocus
                 />
               )}
@@ -1486,7 +1489,7 @@ export function MeetingPrepModule({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 pt-2">
+          <div className="flex items-center gap-2 pt-2 max-md:min-h-11">
             <input
               type="checkbox"
               id="edit-for-next-meeting"
@@ -1496,7 +1499,7 @@ export function MeetingPrepModule({
             />
             <label
               htmlFor="edit-for-next-meeting"
-              className="text-xs font-bold text-gray-800 cursor-pointer"
+              className="text-xs font-bold text-gray-800 cursor-pointer max-md:min-h-11 max-md:flex max-md:items-center"
             >
               Include in Next Meeting Agenda
             </label>
@@ -1540,7 +1543,7 @@ export function MeetingPrepModule({
                 key={tmpl.id}
                 onClick={() => setSelectedTemplateId(tmpl.id)}
                 className={cn(
-                  "flex items-start gap-3 p-3.5 rounded-lg border-2 cursor-pointer transition",
+                  "flex items-start gap-3 p-3.5 rounded-lg border-2 cursor-pointer transition max-md:min-h-11",
                   selectedTemplateId === tmpl.id
                     ? "border-[#3B82F6] bg-blue-50/50"
                     : "border-gray-200 hover:border-gray-300"
@@ -1620,7 +1623,7 @@ export function MeetingPrepModule({
                           <span className="font-bold text-gray-900 truncate">
                             {q.title}
                           </span>
-                          <span className="text-[10px] font-bold px-1.5 py-0.2 bg-gray-100 rounded text-gray-600">
+                          <span className="text-[10px] max-md:text-[11px] font-bold px-1.5 py-0.2 bg-gray-100 rounded text-gray-600">
                             {q.category}
                           </span>
                         </div>
@@ -1631,7 +1634,7 @@ export function MeetingPrepModule({
                       <Button
                         size="sm"
                         variant={isInAgenda ? "secondary" : "outline"}
-                        className="text-[11px] h-7 px-2 shrink-0"
+                        className="text-[11px] max-md:text-xs h-7 px-2 max-md:px-3 shrink-0"
                         onClick={async () => {
                           const newSetting = !isInAgenda;
                           onQuestionsChange(

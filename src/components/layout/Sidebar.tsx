@@ -230,7 +230,7 @@ export function Sidebar({
               <span className="text-base font-extrabold tracking-tight text-gray-900 block leading-tight truncate">
                 NOTEPAD<span className="text-[#3B82F6]">.HUB</span>
               </span>
-              <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase block truncate">
+              <span className="text-[10px] max-md:text-xs font-bold text-gray-400 tracking-wider uppercase block truncate">
                 AI Project Workspace
               </span>
             </div>
@@ -239,7 +239,7 @@ export function Sidebar({
           {/* Close button on mobile */}
           <button
             onClick={onCloseMobile}
-            className="md:hidden p-1.5 rounded-md hover:bg-gray-100 text-gray-500 hover:text-gray-900 transition"
+            className="md:hidden max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-h-11 max-md:min-w-11 p-1.5 rounded-md hover:bg-gray-100 text-gray-500 hover:text-gray-900 transition"
             aria-label="Close sidebar"
           >
             <X className="w-5 h-5" />
@@ -282,7 +282,7 @@ export function Sidebar({
               placeholder="Search projects..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-8 pl-8 pr-2.5 rounded-md bg-[#F3F4F6] text-sm font-medium text-gray-900 placeholder:text-gray-400 border-2 border-transparent outline-none focus:bg-white focus:border-[#3B82F6] transition-all"
+              className="w-full h-8 max-md:min-h-11 max-md:pr-3 pl-8 pr-2.5 rounded-md bg-[#F3F4F6] text-sm font-medium text-gray-900 placeholder:text-gray-400 border-2 border-transparent outline-none focus:bg-white focus:border-[#3B82F6] transition-all"
             />
           </div>
         </div>
@@ -295,11 +295,11 @@ export function Sidebar({
             <div className="md:hidden pb-2.5 mb-1 border-b-2 border-gray-200 space-y-1">
               <div className="px-2 py-1 flex items-center justify-between gap-2">
                 <div className="min-w-0 flex items-baseline gap-1.5">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-500 shrink-0">
+                  <span className="text-[11px] max-md:text-xs font-extrabold uppercase tracking-wider text-gray-500 shrink-0">
                     Notes ({notes.length})
                   </span>
                   {selectedProject && (
-                    <span className="text-[11px] font-semibold text-gray-400 truncate">{selectedProject.name}</span>
+                    <span className="text-[11px] max-md:text-xs font-semibold text-gray-400 truncate">{selectedProject.name}</span>
                   )}
                 </div>
                 {onNewNote && (
@@ -309,7 +309,7 @@ export function Sidebar({
                       onNewNote();
                       onCloseMobile();
                     }}
-                    className="shrink-0 inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-bold text-[#3B82F6] hover:bg-blue-50 active:bg-blue-100 transition cursor-pointer"
+                    className="shrink-0 inline-flex items-center gap-1 px-2 py-1.5 max-md:min-h-11 max-md:px-3 rounded-md text-xs font-bold text-[#3B82F6] hover:bg-blue-50 active:bg-blue-100 transition cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" strokeWidth={3} />
                     <span>New</span>
@@ -343,7 +343,7 @@ export function Sidebar({
                 <button
                   type="button"
                   onClick={() => setShowAllNotes((v) => !v)}
-                  className="w-full flex items-center justify-center gap-1 px-2 py-2 rounded-md text-xs font-bold text-gray-500 hover:bg-white/70 transition cursor-pointer"
+                  className="w-full flex items-center justify-center gap-1 px-2 py-2 max-md:min-h-11 rounded-md text-xs font-bold text-gray-500 hover:bg-white/70 transition cursor-pointer"
                 >
                   <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", showAllNotes && "rotate-180")} />
                   <span>{showAllNotes ? "Show fewer" : `Show all ${sortedNotes.length} notes`}</span>
@@ -352,16 +352,16 @@ export function Sidebar({
             </div>
           )}
 
-          <div className="px-2 py-1 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-gray-500">
+          <div className="px-2 py-1 flex items-center justify-between text-[11px] max-md:text-xs font-extrabold uppercase tracking-wider text-gray-500">
             <span>Projects ({projects.filter((p) => !p.isArchived).length})</span>
-            {showArchived && <span className="text-[10px] text-amber-600 font-bold">Archived</span>}
+            {showArchived && <span className="text-[10px] max-md:text-xs text-amber-600 font-bold">Archived</span>}
           </div>
 
           {filteredProjects.length === 0 ? (
             <div className="p-6 text-center bg-white rounded-lg border-2 border-dashed border-gray-300">
               <Folder className="w-7 h-7 text-gray-400 mx-auto mb-1.5" />
               <p className="text-xs font-bold text-gray-600">No projects found</p>
-              <p className="text-[11px] text-gray-400 mt-0.5">
+              <p className="text-[11px] max-md:text-xs text-gray-400 mt-0.5">
                 {searchQuery ? "Try a different search" : "Click New Project to start"}
               </p>
             </div>
@@ -421,7 +421,7 @@ export function Sidebar({
                     isDragTarget && "border-t-4 border-t-[#3B82F6] bg-blue-50/40 shadow-sm"
                   )}
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start justify-between gap-2 max-md:flex-wrap">
                     <div className="flex items-center gap-1.5 min-w-0">
                       {/* Drag handle */}
                       {isReorderingAllowed && (
@@ -442,14 +442,14 @@ export function Sidebar({
                           {project.name}
                         </p>
                         {project.clientName && (
-                          <p className="text-[10px] font-semibold text-gray-500 truncate mt-0.5">
+                          <p className="text-[10px] max-md:text-xs font-semibold text-gray-500 truncate mt-0.5">
                             {project.clientName}
                           </p>
                         )}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-0.5 shrink-0">
+                    <div className="flex items-center gap-0.5 max-md:gap-1 shrink-0">
                       {/* Quick Move Up/Down Buttons */}
                       {isReorderingAllowed && onReorderProjects && filteredProjects.length > 1 && (
                         <div className="flex items-center opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-150 mr-0.5">
@@ -458,18 +458,18 @@ export function Sidebar({
                             disabled={isFirst}
                             onClick={(e) => handleMoveProject(project.id, "up", e)}
                             title="Move project up"
-                            className="p-1 rounded text-gray-400 hover:text-gray-900 hover:bg-gray-100 disabled:opacity-20 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer transition"
+                            className="p-1 max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-h-11 max-md:min-w-11 rounded text-gray-400 hover:text-gray-900 hover:bg-gray-100 disabled:opacity-20 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer transition"
                           >
-                            <ChevronUp className="w-3.5 h-3.5" />
+                            <ChevronUp className="w-3.5 h-3.5 max-md:w-5 max-md:h-5" />
                           </button>
                           <button
                             type="button"
                             disabled={isLast}
                             onClick={(e) => handleMoveProject(project.id, "down", e)}
                             title="Move project down"
-                            className="p-1 rounded text-gray-400 hover:text-gray-900 hover:bg-gray-100 disabled:opacity-20 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer transition"
+                            className="p-1 max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-h-11 max-md:min-w-11 rounded text-gray-400 hover:text-gray-900 hover:bg-gray-100 disabled:opacity-20 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer transition"
                           >
-                            <ChevronDown className="w-3.5 h-3.5" />
+                            <ChevronDown className="w-3.5 h-3.5 max-md:w-5 max-md:h-5" />
                           </button>
                         </div>
                       )}
@@ -488,7 +488,7 @@ export function Sidebar({
                               : (project.isArchived ? "Restore Project from Archive" : "Archive Project")
                           }
                           className={cn(
-                            "p-1 rounded transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed",
+                            "p-1 max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-h-11 max-md:min-w-11 rounded transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed",
                             archivingProjectId === project.id
                               ? "opacity-100 text-amber-600"
                               : project.isArchived
@@ -497,11 +497,11 @@ export function Sidebar({
                           )}
                         >
                           {archivingProjectId === project.id ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-600" />
+                            <Loader2 className="w-3.5 h-3.5 max-md:w-5 max-md:h-5 animate-spin text-amber-600" />
                           ) : project.isArchived ? (
-                            <ArchiveRestore className="w-3.5 h-3.5" />
+                            <ArchiveRestore className="w-3.5 h-3.5 max-md:w-5 max-md:h-5" />
                           ) : (
-                            <Archive className="w-3.5 h-3.5" />
+                            <Archive className="w-3.5 h-3.5 max-md:w-5 max-md:h-5" />
                           )}
                         </button>
                       )}
@@ -515,7 +515,7 @@ export function Sidebar({
                   </div>
 
                   {/* Badges / Counters */}
-                  <div className="flex items-center gap-1 mt-2 pt-1.5 border-t border-gray-100 flex-wrap text-[10px] font-bold">
+                  <div className="flex items-center gap-1 mt-2 pt-1.5 border-t border-gray-100 flex-wrap text-[10px] max-md:text-[11px] font-bold">
                     <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">
                       <FileText className="w-2.5 h-2.5" />
                       {project.notesCount}
@@ -549,14 +549,14 @@ export function Sidebar({
           {/* Archived toggle */}
           <button
             onClick={() => setShowArchived(!showArchived)}
-            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md hover:bg-gray-100 text-xs font-bold text-gray-600 transition cursor-pointer"
+            className="w-full flex items-center justify-between px-2.5 py-1.5 max-md:min-h-11 rounded-md hover:bg-gray-100 text-xs font-bold text-gray-600 transition cursor-pointer"
           >
             <div className="flex items-center gap-1.5">
               <Archive className="w-3.5 h-3.5 text-gray-400" />
               <span>{showArchived ? "Active Projects" : "Archived Projects"}</span>
             </div>
             {projects.filter((p) => p.isArchived).length > 0 && (
-              <Badge variant="secondary" className="text-[10px] py-0 px-1">
+              <Badge variant="secondary" className="text-[10px] max-md:text-[11px] py-0 px-1">
                 {projects.filter((p) => p.isArchived).length}
               </Badge>
             )}
@@ -575,7 +575,7 @@ export function Sidebar({
                   <span className="text-xs font-bold text-gray-900 block truncate leading-tight">
                     {user.name}
                   </span>
-                  <span className="text-[10px] text-gray-500 font-medium block truncate leading-tight">
+                  <span className="text-[10px] max-md:text-xs text-gray-500 font-medium block truncate leading-tight">
                     {user.email}
                   </span>
                 </div>
@@ -585,7 +585,7 @@ export function Sidebar({
                 onClick={handleLogout}
                 disabled={isLoggingOut}
                 title="Logout"
-                className="p-1.5 rounded-md hover:bg-red-50 text-gray-500 hover:text-red-600 transition shrink-0 cursor-pointer"
+                className="p-1.5 max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-h-11 max-md:min-w-11 rounded-md hover:bg-red-50 text-gray-500 hover:text-red-600 transition shrink-0 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -614,7 +614,7 @@ function SidebarNoteRow({
       onClick={onClick}
       aria-current={isOpen ? "page" : undefined}
       className={cn(
-        "w-full flex items-center gap-2 px-2.5 py-2.5 rounded-lg text-left border-l-4 transition-colors cursor-pointer",
+        "w-full flex items-center gap-2 px-2.5 py-2.5 max-md:min-h-11 rounded-lg text-left border-l-4 transition-colors cursor-pointer",
         isOpen
           ? "bg-white border-l-[#3B82F6] text-[#3B82F6] shadow-xs"
           : "bg-white/60 border-l-transparent text-gray-800 hover:bg-white active:bg-white"
@@ -654,7 +654,7 @@ function SyncIndicator({ state, onSyncNow }: { state: SyncState; onSyncNow?: () 
       onClick={onSyncNow}
       disabled={state.status === "syncing"}
       title="Sync now"
-      className="w-full flex items-center gap-1.5 px-2.5 py-1 rounded-md hover:bg-gray-100 text-[11px] font-semibold text-gray-500 transition cursor-pointer disabled:cursor-default"
+      className="w-full flex items-center gap-1.5 px-2.5 py-1 max-md:min-h-11 rounded-md hover:bg-gray-100 text-[11px] max-md:text-xs font-semibold text-gray-500 transition cursor-pointer disabled:cursor-default"
     >
       {state.status === "offline" ? (
         <CloudOff className="w-3.5 h-3.5 text-amber-500 shrink-0" />

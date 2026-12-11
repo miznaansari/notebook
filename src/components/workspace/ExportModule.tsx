@@ -118,7 +118,7 @@ export function ExportModule({ project }: ExportModuleProps) {
           <select
             value={exportType}
             onChange={(e) => setExportType(e.target.value as any)}
-            className="h-10 px-3 rounded-md bg-white text-xs font-bold text-gray-900 border-2 border-transparent outline-none cursor-pointer"
+            className="h-10 max-md:min-h-11 px-3 rounded-md bg-white text-xs font-bold text-gray-900 border-2 border-transparent outline-none cursor-pointer"
           >
             <option value="FULL">Full Project Dossier</option>
             <option value="MEETING_PREP">Next Meeting Agenda Only</option>
@@ -236,7 +236,7 @@ export function ExportModule({ project }: ExportModuleProps) {
                     <div className="mt-3 pl-3 border-l-4 border-[#10B981] space-y-1">
                       {q.answers.map((ans: any) => (
                         <div key={ans.id}>
-                          <span className="text-[11px] font-extrabold uppercase text-[#065F46]">
+                          <span className="text-[11px] max-md:text-xs font-extrabold uppercase text-[#065F46]">
                             Decision ({ans.author || "Client"}):
                           </span>
                           <p className="text-xs text-gray-800 font-medium">

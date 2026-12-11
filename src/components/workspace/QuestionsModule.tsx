@@ -570,13 +570,13 @@ export function QuestionsModule({
   const getPriorityBadge = (priority: string) => {
     switch (priority) {
       case "URGENT":
-        return <span className="text-[10px] font-extrabold text-[#EF4444] bg-red-50 px-2 py-0.5 rounded">URGENT</span>;
+        return <span className="text-[10px] max-md:text-[11px] font-extrabold text-[#EF4444] bg-red-50 px-2 py-0.5 rounded">URGENT</span>;
       case "HIGH":
-        return <span className="text-[10px] font-extrabold text-[#F59E0B] bg-amber-50 px-2 py-0.5 rounded">HIGH</span>;
+        return <span className="text-[10px] max-md:text-[11px] font-extrabold text-[#F59E0B] bg-amber-50 px-2 py-0.5 rounded">HIGH</span>;
       case "MEDIUM":
-        return <span className="text-[10px] font-extrabold text-[#3B82F6] bg-blue-50 px-2 py-0.5 rounded">MED</span>;
+        return <span className="text-[10px] max-md:text-[11px] font-extrabold text-[#3B82F6] bg-blue-50 px-2 py-0.5 rounded">MED</span>;
       default:
-        return <span className="text-[10px] font-extrabold text-gray-500 bg-gray-100 px-2 py-0.5 rounded">LOW</span>;
+        return <span className="text-[10px] max-md:text-[11px] font-extrabold text-gray-500 bg-gray-100 px-2 py-0.5 rounded">LOW</span>;
     }
   };
 
@@ -664,13 +664,13 @@ export function QuestionsModule({
               key={tab.id}
               onClick={() => setSelectedStatus(tab.id)}
               className={cn(
-                "p-2 sm:p-3 rounded-lg text-left transition-all duration-200 cursor-pointer select-none",
+                "p-2 sm:p-3 max-md:min-h-11 rounded-lg text-left transition-all duration-200 cursor-pointer select-none",
                 isSelected
                   ? tab.activeBg
                   : `${tab.bg} text-gray-800 hover:scale-[1.02]`
               )}
             >
-              <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider opacity-80 truncate">
+              <div className="text-[10px] max-md:text-xs sm:text-[11px] font-bold uppercase tracking-wider opacity-80 truncate">
                 {tab.label}
               </div>
               <div className="text-lg sm:text-xl font-extrabold mt-0.5">{tab.count}</div>
@@ -689,7 +689,7 @@ export function QuestionsModule({
             placeholder="Search questions or answers..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-10 pl-9 pr-3 rounded-md bg-white text-sm font-medium text-gray-900 placeholder:text-gray-400 border-2 border-transparent outline-none focus:border-[#3B82F6] transition-all"
+            className="w-full h-10 max-md:min-h-11 pl-9 pr-3 rounded-md bg-white text-sm font-medium text-gray-900 placeholder:text-gray-400 border-2 border-transparent outline-none focus:border-[#3B82F6] transition-all"
           />
         </div>
 
@@ -704,7 +704,7 @@ export function QuestionsModule({
                 setSelectedCategory(e.target.value);
               }
             }}
-            className="flex-1 min-w-0 w-0 sm:w-48 h-10 px-3 rounded-md bg-white text-sm font-semibold text-gray-900 border-2 border-transparent focus:border-[#3B82F6] outline-none cursor-pointer truncate"
+            className="flex-1 min-w-0 w-0 sm:w-48 h-10 max-md:min-h-11 px-3 rounded-md bg-white text-sm font-semibold text-gray-900 border-2 border-transparent focus:border-[#3B82F6] outline-none cursor-pointer truncate"
           >
             <option value="ALL">All Categories</option>
             {existingCategories.map((c) => (
@@ -791,21 +791,24 @@ export function QuestionsModule({
                           {/* Header Row */}
                           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                             <div className="flex items-start gap-2.5 sm:gap-3 flex-1 min-w-0">
-                              <input
-                                type="checkbox"
-                                checked={Boolean(q.forNextMeeting)}
-                                disabled={isDeleting}
-                                onChange={() => handleToggleNextMeeting(q.id, Boolean(q.forNextMeeting))}
-                                title={q.forNextMeeting ? "In Agenda (Click to uncheck & remove)" : "Click to include in Next Meeting Agenda"}
-                                className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 mt-1 cursor-pointer shrink-0"
-                              />
+                              {/* The label gives the checkbox a 44px tap area on phones */}
+                              <label className="shrink-0 flex cursor-pointer max-md:p-3 max-md:-m-3">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(q.forNextMeeting)}
+                                  disabled={isDeleting}
+                                  onChange={() => handleToggleNextMeeting(q.id, Boolean(q.forNextMeeting))}
+                                  title={q.forNextMeeting ? "In Agenda (Click to uncheck & remove)" : "Click to include in Next Meeting Agenda"}
+                                  className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 mt-1 cursor-pointer shrink-0"
+                                />
+                              </label>
 
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1.5">
                                   {getPriorityBadge(q.priority)}
                                   {getStatusBadge(q.status)}
                                   {q.forNextMeeting && (
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold bg-[#D1FAE5] text-[#065F46] px-2 py-0.5 rounded">
+                                    <span className="inline-flex items-center gap-1 text-[10px] max-md:text-[11px] font-extrabold bg-[#D1FAE5] text-[#065F46] px-2 py-0.5 rounded">
                                       <Sparkles className="w-3 h-3" />
                                       Next Meeting Agenda
                                     </span>
@@ -826,12 +829,12 @@ export function QuestionsModule({
 
                             {/* Actions & Status Dropdown */}
                             <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0 pt-2 sm:pt-0 border-t border-gray-100 sm:border-0">
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center gap-1.5 max-md:gap-2 max-md:flex-wrap">
                                 <select
                                   value={q.status}
                                   disabled={isDeleting}
                                   onChange={(e) => handleStatusChange(q.id, e.target.value)}
-                                  className="h-8 px-2 rounded text-xs sm:text-sm font-bold bg-[#F3F4F6] text-gray-900 border-none outline-none cursor-pointer hover:bg-gray-200 transition"
+                                  className="h-8 max-md:min-h-11 px-2 max-md:px-3 rounded text-xs sm:text-sm font-bold bg-[#F3F4F6] text-gray-900 border-none outline-none cursor-pointer hover:bg-gray-200 transition"
                                 >
                                   <option value="PENDING">Pending</option>
                                   <option value="ASKED">Asked</option>
@@ -845,7 +848,7 @@ export function QuestionsModule({
                                   onClick={() => handleToggleNextMeeting(q.id, q.forNextMeeting)}
                                   title={q.forNextMeeting ? "Click to remove from Meeting Agenda" : "Click to add to Meeting Agenda"}
                                   className={cn(
-                                    "flex items-center gap-1 text-[11px] font-bold px-2 py-1.5 rounded transition",
+                                    "flex items-center gap-1 text-[11px] max-md:text-xs font-bold px-2 py-1.5 max-md:px-3 max-md:min-h-11 rounded transition",
                                     q.forNextMeeting
                                       ? "bg-emerald-100 text-emerald-800 hover:bg-rose-100 hover:text-rose-700"
                                       : "bg-gray-100 text-gray-600 hover:bg-emerald-50 hover:text-emerald-700"
@@ -865,15 +868,15 @@ export function QuestionsModule({
                                 </button>
                               </div>
 
-                              <div className="flex items-center gap-0.5">
+                              <div className="flex items-center gap-0.5 max-md:gap-2">
                                 <button
                                   type="button"
                                   disabled={isDeleting}
                                   onClick={() => handleOpenEditModal(q)}
                                   title="Edit question"
-                                  className="p-1.5 rounded text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition"
+                                  className="p-1.5 max-md:min-h-11 max-md:min-w-11 max-md:inline-flex max-md:items-center max-md:justify-center rounded text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition"
                                 >
-                                  <Edit2 className="w-4 h-4" />
+                                  <Edit2 className="w-4 h-4 max-md:w-5 max-md:h-5" />
                                 </button>
 
                                 <button
@@ -881,12 +884,12 @@ export function QuestionsModule({
                                   disabled={isDeleting}
                                   onClick={() => handleDeleteQuestion(q.id)}
                                   title="Delete question"
-                                  className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition"
+                                  className="p-1.5 max-md:min-h-11 max-md:min-w-11 max-md:inline-flex max-md:items-center max-md:justify-center rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition"
                                 >
                                   {isDeleting ? (
-                                    <Loader2 className="w-4 h-4 animate-spin text-red-600" />
+                                    <Loader2 className="w-4 h-4 max-md:w-5 max-md:h-5 animate-spin text-red-600" />
                                   ) : (
-                                    <Trash2 className="w-4 h-4" />
+                                    <Trash2 className="w-4 h-4 max-md:w-5 max-md:h-5" />
                                   )}
                                 </button>
                               </div>
@@ -903,7 +906,7 @@ export function QuestionsModule({
                                     className="bg-[#EFF6FF] p-2.5 rounded-md flex items-start justify-between gap-3 group"
                                   >
                                     <div className="flex items-start gap-2.5 min-w-0">
-                                      <div className="w-5 h-5 rounded bg-[#3B82F6] text-white flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">
+                                      <div className="w-5 h-5 rounded bg-[#3B82F6] text-white flex items-center justify-center text-[10px] max-md:text-[11px] font-bold shrink-0 mt-0.5">
                                         {ans.author ? ans.author.charAt(0).toUpperCase() : "C"}
                                       </div>
                                       <div className="min-w-0">
@@ -911,7 +914,7 @@ export function QuestionsModule({
                                           <span className="text-xs font-bold text-gray-900">
                                             {ans.author || "Client Answer"}
                                           </span>
-                                          <span className="text-[10px] text-gray-400">
+                                          <span className="text-[10px] max-md:text-[11px] text-gray-400">
                                             {formatDate(ans.createdAt)}
                                           </span>
                                         </div>
@@ -923,10 +926,10 @@ export function QuestionsModule({
 
                                     <button
                                       onClick={() => handleDeleteAnswer(q.id, ans.id)}
-                                      className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-600 p-1 transition shrink-0"
+                                      className="opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 text-gray-400 hover:text-red-600 p-1 max-md:min-h-11 max-md:min-w-11 max-md:inline-flex max-md:items-center max-md:justify-center transition shrink-0"
                                       title="Delete answer"
                                     >
-                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <Trash2 className="w-3.5 h-3.5 max-md:w-5 max-md:h-5" />
                                     </button>
                                   </div>
                                 ))}
@@ -952,7 +955,7 @@ export function QuestionsModule({
                                       handleAddAnswer(q.id);
                                     }
                                   }}
-                                  className="w-full p-2.5 pr-14 rounded-lg bg-[#F3F4F6] text-xs font-medium text-gray-900 placeholder:text-gray-400 border-2 border-transparent outline-none focus:bg-white focus:border-[#3B82F6] transition resize-y min-h-[52px]"
+                                  className="w-full p-2.5 pr-14 rounded-lg bg-[#F3F4F6] text-xs font-medium text-gray-900 placeholder:text-gray-400 border-2 border-transparent outline-none focus:bg-white focus:border-[#3B82F6] transition resize-y min-h-[52px] max-md:min-h-[88px]"
                                 />
                                 <div className="absolute right-2 top-2">
                                   <VoiceMicButton
@@ -984,7 +987,7 @@ export function QuestionsModule({
                                       [q.id]: e.target.value,
                                     }))
                                   }
-                                  className="h-9 sm:h-8 px-2.5 rounded-md bg-[#F3F4F6] text-sm font-bold text-gray-700 outline-none flex-1 sm:flex-initial"
+                                  className="h-9 sm:h-8 max-md:min-h-11 px-2.5 max-md:px-3 rounded-md bg-[#F3F4F6] text-sm font-bold text-gray-700 outline-none flex-1 sm:flex-initial"
                                 >
                                   <option value="Client">Client</option>
                                   <option value="Me">Me</option>
@@ -1027,16 +1030,16 @@ export function QuestionsModule({
                           <button
                             type="button"
                             onClick={() => setActiveInlineCategory(null)}
-                            className="text-gray-400 hover:text-gray-600 p-1"
+                            className="text-gray-400 hover:text-gray-600 p-1 max-md:min-h-11 max-md:min-w-11 max-md:inline-flex max-md:items-center max-md:justify-center"
                           >
-                            <X className="w-4 h-4" />
+                            <X className="w-4 h-4 max-md:w-5 max-md:h-5" />
                           </button>
                         </div>
 
                         {/* Question Title */}
                         <div>
                           <div className="flex items-center justify-between mb-1">
-                            <label className="block text-[11px] font-bold uppercase text-gray-700">
+                            <label className="block text-[11px] max-md:text-xs font-bold uppercase text-gray-700">
                               Question *
                             </label>
                             <div className="flex items-center gap-1">
@@ -1073,7 +1076,7 @@ export function QuestionsModule({
                         {/* Additional Details */}
                         <div>
                           <div className="flex items-center justify-between mb-1">
-                            <label className="block text-[11px] font-bold uppercase text-gray-700">
+                            <label className="block text-[11px] max-md:text-xs font-bold uppercase text-gray-700">
                               Context / Details (Optional)
                             </label>
                             <VoiceMicButton
@@ -1099,13 +1102,13 @@ export function QuestionsModule({
                         {/* Priority & Initial Answer */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-[11px] font-bold uppercase text-gray-700 mb-1">
+                            <label className="block text-[11px] max-md:text-xs font-bold uppercase text-gray-700 mb-1">
                               Priority
                             </label>
                             <select
                               value={inlinePriority}
                               onChange={(e) => setInlinePriority(e.target.value as any)}
-                              className="w-full h-9 px-3 rounded-md bg-white text-sm font-medium text-gray-900 border border-gray-300 outline-none focus:border-[#3B82F6]"
+                              className="w-full h-9 max-md:min-h-11 px-3 rounded-md bg-white text-sm font-medium text-gray-900 border border-gray-300 outline-none focus:border-[#3B82F6]"
                             >
                               <option value="LOW">Low</option>
                               <option value="MEDIUM">Medium</option>
@@ -1115,7 +1118,7 @@ export function QuestionsModule({
                           </div>
 
                           <div>
-                            <label className="block text-[11px] font-bold uppercase text-gray-700 mb-1">
+                            <label className="block text-[11px] max-md:text-xs font-bold uppercase text-gray-700 mb-1">
                               Initial Answer (Optional)
                             </label>
                             <Input
@@ -1127,7 +1130,7 @@ export function QuestionsModule({
                         </div>
 
                         {/* Include in Agenda Checkbox */}
-                        <label className="flex items-center gap-2 p-2 rounded-md bg-white border border-blue-200 cursor-pointer select-none">
+                        <label className="flex items-center gap-2 p-2 max-md:min-h-11 rounded-md bg-white border border-blue-200 cursor-pointer select-none">
                           <input
                             type="checkbox"
                             checked={inlineForNextMeeting}
@@ -1182,7 +1185,7 @@ export function QuestionsModule({
                           setInlinePriority("MEDIUM");
                           setInlineForNextMeeting(false);
                         }}
-                        className="w-full py-2.5 px-3 border-2 border-dashed border-gray-300 rounded-lg text-xs font-bold text-gray-600 hover:text-blue-600 hover:border-blue-400 hover:bg-blue-50/50 flex items-center justify-center gap-1.5 transition cursor-pointer"
+                        className="w-full py-2.5 px-3 max-md:min-h-11 border-2 border-dashed border-gray-300 rounded-lg text-xs font-bold text-gray-600 hover:text-blue-600 hover:border-blue-400 hover:bg-blue-50/50 flex items-center justify-center gap-1.5 transition cursor-pointer"
                       >
                         <Plus className="w-4 h-4" />
                         <span>Add question in {category}</span>
@@ -1328,7 +1331,7 @@ export function QuestionsModule({
             rows={2}
           />
 
-          <label className="flex items-center gap-2.5 p-3 rounded-md bg-[#EFF6FF] cursor-pointer select-none">
+          <label className="flex items-center gap-2.5 p-3 max-md:min-h-11 rounded-md bg-[#EFF6FF] cursor-pointer select-none">
             <input
               type="checkbox"
               checked={newForNextMeeting}
@@ -1339,7 +1342,7 @@ export function QuestionsModule({
               <span className="text-xs font-bold text-gray-900 block">
                 Include in Next Meeting Agenda
               </span>
-              <span className="text-[11px] text-gray-500">
+              <span className="text-[11px] max-md:text-xs text-gray-500">
                 Flag this question to discuss in the upcoming client meeting.
               </span>
             </div>
@@ -1514,7 +1517,7 @@ export function QuestionsModule({
             />
           )}
 
-          <label className="flex items-center gap-2.5 p-3 rounded-md bg-[#EFF6FF] cursor-pointer select-none">
+          <label className="flex items-center gap-2.5 p-3 max-md:min-h-11 rounded-md bg-[#EFF6FF] cursor-pointer select-none">
             <input
               type="checkbox"
               checked={editForNextMeeting}
@@ -1525,13 +1528,13 @@ export function QuestionsModule({
               <span className="text-xs font-bold text-gray-900 block">
                 Include in Next Meeting Agenda
               </span>
-              <span className="text-[11px] text-gray-500">
+              <span className="text-[11px] max-md:text-xs text-gray-500">
                 Flag this question to discuss in the upcoming client meeting.
               </span>
             </div>
           </label>
 
-          <div className="flex items-center justify-between pt-4 border-t-2 border-gray-100">
+          <div className="flex items-center justify-between max-md:flex-wrap max-md:gap-2 pt-4 border-t-2 border-gray-100">
             <Button
               type="button"
               variant="danger"
@@ -1591,7 +1594,7 @@ export function QuestionsModule({
               e.preventDefault();
               handleAddNewCategory(newCatInput);
             }}
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 max-md:flex-wrap"
           >
             <Input
               placeholder="e.g., Security, Mobile App, API..."
@@ -1645,11 +1648,11 @@ export function QuestionsModule({
                   >
                     <div className="flex items-center gap-2">
                       <span className="font-bold">{cat}</span>
-                      <span className="text-[10px] text-gray-500 font-medium">
+                      <span className="text-[10px] max-md:text-xs text-gray-500 font-medium">
                         ({count} questions)
                       </span>
                       {isDefault && (
-                        <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-gray-200 text-gray-600">
+                        <span className="text-[9px] max-md:text-[11px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-gray-200 text-gray-600">
                           Default
                         </span>
                       )}
@@ -1661,12 +1664,12 @@ export function QuestionsModule({
                         disabled={isDeleting}
                         onClick={() => handleDeleteCustomCategory(cat)}
                         title="Delete custom category"
-                        className="p-1 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition"
+                        className="p-1 max-md:min-h-11 max-md:min-w-11 max-md:inline-flex max-md:items-center max-md:justify-center rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition"
                       >
                         {isDeleting ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-red-600" />
+                          <Loader2 className="w-3.5 h-3.5 max-md:w-5 max-md:h-5 animate-spin text-red-600" />
                         ) : (
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3.5 h-3.5 max-md:w-5 max-md:h-5" />
                         )}
                       </button>
                     )}

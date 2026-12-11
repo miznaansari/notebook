@@ -58,7 +58,7 @@ export function PwaRegister() {
   return (
     <aside
       aria-label="PWA install banner"
-      className="fixed bottom-4 left-4 z-50 max-w-sm bg-[#111827] text-white p-4 rounded-xl border-2 border-gray-700 flex items-center justify-between gap-3 shadow-none transition-all duration-200"
+      className="fixed bottom-4 left-4 max-md:right-4 z-50 max-w-sm bg-[#111827] text-white p-4 rounded-xl border-2 border-gray-700 flex items-center justify-between gap-3 shadow-none transition-all duration-200"
     >
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-lg bg-[#3B82F6] text-white flex items-center justify-center shrink-0">
@@ -66,13 +66,13 @@ export function PwaRegister() {
         </div>
         <div>
           <h2 className="text-xs font-extrabold tracking-tight">Install NotepadHub App</h2>
-          <p className="text-[11px] text-gray-400 font-medium leading-tight mt-0.5">
+          <p className="text-[11px] max-md:text-xs text-gray-400 font-medium leading-tight mt-0.5">
             Use offline, faster access, and distraction-free native window.
           </p>
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center gap-1.5 max-md:gap-2 shrink-0">
         <Button
           variant="primary"
           size="sm"
@@ -85,10 +85,10 @@ export function PwaRegister() {
 
         <button
           onClick={handleDismiss}
-          className="p-1 text-gray-400 hover:text-white rounded"
+          className="p-1 max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-h-11 max-md:min-w-11 text-gray-400 hover:text-white rounded"
           title="Dismiss"
         >
-          <X className="w-4 h-4" />
+          <X className="w-4 h-4 max-md:w-5 max-md:h-5" />
         </button>
       </div>
     </aside>

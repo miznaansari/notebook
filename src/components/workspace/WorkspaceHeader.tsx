@@ -177,10 +177,10 @@ export function WorkspaceHeader({
                 <button
                   type="button"
                   onClick={onToggleSidebar}
-                  className="p-2 rounded-lg bg-gray-50 hover:bg-gray-100 active:bg-gray-200 text-gray-700 transition shrink-0 border border-gray-200"
+                  className="p-2 max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-h-11 max-md:min-w-11 rounded-lg bg-gray-50 hover:bg-gray-100 active:bg-gray-200 text-gray-700 transition shrink-0 border border-gray-200"
                   aria-label="Toggle sidebar"
                 >
-                  <Menu className="w-4 h-4" />
+                  <Menu className="w-4 h-4 max-md:w-5 max-md:h-5" />
                 </button>
               </Tooltip>
             )}
@@ -194,12 +194,12 @@ export function WorkspaceHeader({
                 {project.name}
               </h1>
               {project.isArchived && (
-                <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider shrink-0">
+                <span className="text-[9px] max-md:text-[11px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider shrink-0">
                   Archived
                 </span>
               )}
               {project.clientName && (
-                <span className="text-[10px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-semibold truncate max-w-[90px] shrink-0">
+                <span className="text-[10px] max-md:text-[11px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-semibold truncate max-w-[90px] shrink-0">
                   {project.clientName}
                 </span>
               )}
@@ -216,14 +216,14 @@ export function WorkspaceHeader({
                 aria-haspopup="menu"
                 aria-expanded={mobileMenuPos !== null}
                 className={cn(
-                  "p-2 rounded-lg text-gray-600 hover:bg-gray-100 active:bg-gray-200 transition shrink-0 cursor-pointer",
+                  "p-2 max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-h-11 max-md:min-w-11 rounded-lg text-gray-600 hover:bg-gray-100 active:bg-gray-200 transition shrink-0 cursor-pointer",
                   mobileMenuPos && "bg-gray-100 text-gray-900"
                 )}
               >
                 {isArchiving ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-amber-600" />
+                  <Loader2 className="w-4 h-4 max-md:w-5 max-md:h-5 animate-spin text-amber-600" />
                 ) : (
-                  <MoreVertical className="w-4 h-4" />
+                  <MoreVertical className="w-4 h-4 max-md:w-5 max-md:h-5" />
                 )}
               </button>
             </Tooltip>
@@ -242,7 +242,7 @@ export function WorkspaceHeader({
                 type="button"
                 role="menuitem"
                 onClick={() => runMobileMenuAction(onEditProject)}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-gray-700 active:bg-blue-50 hover:bg-blue-50 transition cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 max-md:min-h-11 rounded-lg text-sm font-semibold text-gray-700 active:bg-blue-50 hover:bg-blue-50 transition cursor-pointer"
               >
                 <Edit className="w-4 h-4 text-gray-400" />
                 <span>Edit project</span>
@@ -254,7 +254,7 @@ export function WorkspaceHeader({
                 role="menuitem"
                 disabled={isArchiving}
                 onClick={() => runMobileMenuAction(onArchiveProject)}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-gray-700 active:bg-amber-50 hover:bg-amber-50 transition cursor-pointer disabled:opacity-60"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 max-md:min-h-11 rounded-lg text-sm font-semibold text-gray-700 active:bg-amber-50 hover:bg-amber-50 transition cursor-pointer disabled:opacity-60"
               >
                 {project.isArchived ? (
                   <ArchiveRestore className="w-4 h-4 text-amber-600" />
@@ -271,7 +271,7 @@ export function WorkspaceHeader({
                   type="button"
                   role="menuitem"
                   onClick={() => runMobileMenuAction(onDeleteProject)}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-red-600 active:bg-red-50 hover:bg-red-50 transition cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 max-md:min-h-11 rounded-lg text-sm font-semibold text-red-600 active:bg-red-50 hover:bg-red-50 transition cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
                   <span>Delete project</span>
@@ -284,7 +284,7 @@ export function WorkspaceHeader({
         {/* Tier 2: Swipeable Touch Tab Strip for Mobile */}
         <div
           ref={mobileNavRef}
-          className="flex items-center gap-1 px-2 overflow-x-auto overflow-y-hidden no-scrollbar scroll-smooth bg-gray-50/50 py-1"
+          className="flex items-center gap-1 px-2 overflow-x-auto overflow-y-hidden no-scrollbar scroll-smooth bg-gray-50/50 py-1 max-md:gap-2"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -296,7 +296,7 @@ export function WorkspaceHeader({
                 data-active={isActive ? "true" : "false"}
                 onClick={() => onTabChange(tab.id)}
                 className={cn(
-                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer shrink-0",
+                  "flex items-center gap-1.5 px-3 py-1.5 max-md:min-h-9 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer shrink-0",
                   isActive
                     ? "bg-blue-600 text-white shadow-sm shadow-blue-500/20"
                     : "text-slate-600 hover:bg-white hover:text-slate-900 active:bg-gray-200"
@@ -313,7 +313,7 @@ export function WorkspaceHeader({
                 {tab.count !== undefined && (
                   <span
                     className={cn(
-                      "text-[10px] px-1.5 py-0.2 rounded-full font-bold min-w-[16px] text-center leading-none",
+                      "text-[10px] max-md:text-[11px] px-1.5 py-0.2 rounded-full font-bold min-w-[16px] text-center leading-none",
                       isActive
                         ? "bg-white/25 text-white"
                         : "bg-gray-200 text-slate-700"

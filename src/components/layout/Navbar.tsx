@@ -46,7 +46,7 @@ export function Navbar({
         <div className="flex items-center gap-3">
           <button
             onClick={onToggleSidebar}
-            className="md:hidden p-2 rounded-md hover:bg-gray-100 text-gray-700 transition-transform duration-200 hover:scale-105"
+            className="md:hidden max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-h-11 max-md:min-w-11 p-2 rounded-md hover:bg-gray-100 text-gray-700 transition-transform duration-200 hover:scale-105"
             aria-label="Toggle sidebar"
           >
             {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -60,7 +60,7 @@ export function Navbar({
               <span className="text-lg font-extrabold tracking-tight text-gray-900 block leading-tight">
                 NOTEPAD<span className="text-[#3B82F6]">.HUB</span>
               </span>
-              <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase block">
+              <span className="text-[10px] max-md:text-xs font-bold text-gray-400 tracking-wider uppercase block">
                 Project & Meeting Notes
               </span>
             </div>
@@ -118,7 +118,7 @@ export function Navbar({
                 onClick={handleLogout}
                 disabled={isLoggingOut}
                 title="Logout"
-                className="p-2 rounded-md text-gray-400 hover:text-red-600 hover:bg-red-50 transition-all duration-200 hover:scale-105"
+                className="p-2 max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-h-11 max-md:min-w-11 rounded-md text-gray-400 hover:text-red-600 hover:bg-red-50 transition-all duration-200 hover:scale-105"
               >
                 <LogOut className="w-5 h-5" strokeWidth={2.5} />
               </button>

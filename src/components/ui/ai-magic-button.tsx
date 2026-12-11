@@ -201,7 +201,7 @@ export function AIMagicButton({
             menuSide === "top" ? "bottom-full mb-1.5 max-h-[min(26rem,65dvh)] overflow-y-auto" : "top-full mt-1.5"
           )}
         >
-          <div className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-gray-400 border-b border-gray-100 flex items-center justify-between">
+          <div className="px-2.5 py-1 text-[10px] max-md:text-xs font-extrabold uppercase tracking-wider text-gray-400 border-b border-gray-100 flex items-center justify-between">
             <span>AI Actions</span>
             <Sparkles className="w-3 h-3 text-amber-500" />
           </div>
@@ -213,7 +213,7 @@ export function AIMagicButton({
                 key={item.id}
                 type="button"
                 onClick={() => handleAction(item.id)}
-                className="w-full text-left p-2 rounded-md hover:bg-gray-100 transition-all duration-150 flex items-start gap-2.5 group cursor-pointer"
+                className="w-full text-left p-2 max-md:min-h-11 rounded-md hover:bg-gray-100 transition-all duration-150 flex items-start gap-2.5 group cursor-pointer"
               >
                 <div
                   className={cn(
@@ -227,7 +227,7 @@ export function AIMagicButton({
                   <div className="text-xs font-bold text-gray-900 group-hover:text-blue-600 leading-tight">
                     {item.label}
                   </div>
-                  <div className="text-[10px] text-gray-500 font-medium truncate mt-0.5">
+                  <div className="text-[10px] max-md:text-xs text-gray-500 font-medium truncate mt-0.5">
                     {item.desc}
                   </div>
                 </div>
