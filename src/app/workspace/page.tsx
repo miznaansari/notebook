@@ -83,6 +83,8 @@ function Workspace({ user }: { user: SessionUser }) {
     if (activeTab !== "notes") flushSync(() => setActiveTab("notes"));
     if (notepadRef.current) run(notepadRef.current);
   };
+  // Phones: an open note fills the screen, so the project header and tabs step aside
+  const [isNoteFullScreen, setIsNoteFullScreen] = React.useState(false);
 
   // Modals state
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = React.useState(false);
@@ -560,6 +562,7 @@ function Workspace({ user }: { user: SessionUser }) {
         ) : (
           <>
             {/* Ultra-Compact Active Project Header & Tabs */}
+            {!(activeTab === "notes" && isNoteFullScreen) && (
             <WorkspaceHeader
               project={project}
               activeTab={activeTab}
@@ -570,6 +573,7 @@ function Workspace({ user }: { user: SessionUser }) {
               onDeleteProject={handleDeleteProject}
               onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
             />
+            )}
 
             {/* Children Workspace Modules (Takes 100% of remaining screen). Keyed by project so
                 switching projects remounts modules with fresh local state. Notes fill this box
@@ -589,6 +593,8 @@ function Workspace({ user }: { user: SessionUser }) {
                   onNavigateToTab={(tab) => setActiveTab(tab)}
                   controllerRef={notepadRef}
                   onOpenNoteChange={setOpenNoteId}
+                  onFullScreenChange={setIsNoteFullScreen}
+                  onOpenNotesSwitcher={() => setIsSidebarOpen(true)}
                 />
               )}
 

@@ -18,6 +18,8 @@ export interface VoiceMicButtonProps {
   defaultMode?: "codemix" | "translate" | "transcribe";
   label?: string;
   showModeSelector?: boolean;
+  // Where the voice-mode menu opens: below the button, or above it (in a bottom toolbar)
+  menuSide?: "top" | "bottom";
 }
 
 export function VoiceMicButton({
@@ -29,6 +31,7 @@ export function VoiceMicButton({
   defaultMode = "codemix",
   label = "Voice (Live)",
   showModeSelector = true,
+  menuSide = "bottom",
 }: VoiceMicButtonProps) {
   const [isRecording, setIsRecording] = React.useState(false);
   const [isProcessing, setIsProcessing] = React.useState(false);
@@ -254,7 +257,12 @@ export function VoiceMicButton({
 
       {/* Mode Selector Dropdown */}
       {isMenuOpen && (
-        <div className="absolute right-0 top-full mt-1.5 z-50 w-72 bg-white text-gray-900 rounded-xl border border-gray-200 p-1.5 shadow-xl animate-in fade-in zoom-in-95 select-none">
+        <div
+          className={cn(
+            "absolute right-0 z-50 w-72 bg-white text-gray-900 rounded-xl border border-gray-200 p-1.5 shadow-xl animate-in fade-in zoom-in-95 select-none",
+            menuSide === "top" ? "bottom-full mb-1.5" : "top-full mt-1.5"
+          )}
+        >
           <div className="px-2.5 py-1.5 border-b border-gray-100 text-[10px] font-extrabold uppercase tracking-wider text-rose-600 flex items-center justify-between">
             <span>Sarvam AI Speech Mode</span>
             <Sparkles className="w-3 h-3 text-rose-500" />

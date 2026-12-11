@@ -47,6 +47,8 @@ import {
   Link2,
   ArrowLeft,
   Ellipsis,
+  EllipsisVertical,
+  PanelLeftOpen,
   ListPlus,
   Printer,
   Table,
@@ -61,6 +63,7 @@ import { AiActionMenu, type AiMenuAction, type AiMenuEntry, type AiMenuGroup } f
 import { MarkdownLiveEditor, MD_TASK_PREFIX, type MarkdownEditorHandle } from "./MarkdownLiveEditor";
 import type { WorkspaceTab } from "./WorkspaceHeader";
 import { DAILY_BRIEF_ID, getLastNoteId, setLastNoteId } from "@/lib/last-open";
+import { useIsPhone, useKeyboardInset } from "@/lib/use-viewport";
 import { DailyBriefPanel, useTodayKey } from "./DailyBriefPanel";
 import { formatBriefDate, type DailyBriefSummary } from "@/lib/daily-brief";
 import { isDefaultNoteTitle, normalizeNoteTitle, relinkNoteTitle } from "@/lib/note-links";
@@ -98,6 +101,10 @@ interface NotepadModuleProps {
   controllerRef?: React.Ref<NotepadController>;
   // The open note's id, or DAILY_BRIEF_ID
   onOpenNoteChange?: (id: string | null) => void;
+  // Phones: a note open in the editor takes the whole screen, so the workspace hides its header
+  onFullScreenChange?: (fullScreen: boolean) => void;
+  // Phones: opens the workspace sidebar, which lists the project's notes
+  onOpenNotesSwitcher?: () => void;
 }
 
 // Viewport rect that a floating menu or toolbar is placed against
@@ -455,6 +462,9 @@ const BUBBLE_FORMATS = [FORMATS.bold, FORMATS.italic, FORMATS.code, FORMATS.high
 const RIBBON_BUTTON =
   "shrink-0 inline-flex items-center justify-center gap-1 p-1.5 max-md:min-w-9 max-md:min-h-9 rounded text-gray-700 hover:bg-gray-200 transition cursor-pointer disabled:opacity-30 disabled:hover:bg-transparent";
 const RIBBON_DIVIDER = "w-px h-4 bg-gray-300 mx-0.5 sm:mx-1 shrink-0";
+// Icon buttons in the phone note header: 40px, an easy thumb target
+const PHONE_HEADER_BUTTON =
+  "shrink-0 h-10 w-10 flex items-center justify-center rounded-full text-gray-700 hover:bg-gray-100 active:bg-gray-200 transition cursor-pointer";
 const BUBBLE_BUTTON =
   "inline-flex items-center justify-center gap-1 p-1.5 max-md:min-w-9 max-md:min-h-9 rounded-md hover:bg-blue-50 hover:text-[#3B82F6] transition cursor-pointer disabled:opacity-50";
 
@@ -708,6 +718,8 @@ export function NotepadModule({
   onNavigateToTab,
   controllerRef,
   onOpenNoteChange,
+  onFullScreenChange,
+  onOpenNotesSwitcher,
 }: NotepadModuleProps) {
   // Reopen what the user last had open in this project: a note that still exists, or the
   // Daily Brief (also the default, since it's the first item in every project)
@@ -741,6 +753,16 @@ export function NotepadModule({
   const [mobileView, setMobileView] = React.useState<"list" | "editor">(
     isDailyBriefOpen || notes.length > 0 ? "editor" : "list"
   );
+
+  // Phones get a full-screen editor: a one-row header, the formatting toolbar at the bottom (kept
+  // above the on-screen keyboard), no footer, and the workspace header hidden while a note is open
+  const isPhone = useIsPhone();
+  const isPhoneNoteOpen = isPhone && mobileView === "editor" && !isDailyBriefOpen && activeNoteId !== null;
+  const keyboardInset = useKeyboardInset(isPhoneNoteOpen);
+  React.useEffect(() => {
+    onFullScreenChange?.(isPhoneNoteOpen);
+  }, [isPhoneNoteOpen, onFullScreenChange]);
+  React.useEffect(() => () => onFullScreenChange?.(false), [onFullScreenChange]);
 
   // Notes and daily briefs are read from and written to the local database (synced in the background)
   const { store } = useLocalData();
@@ -2557,7 +2579,80 @@ export function NotepadModule({
     else if (id === "download") handleDownloadNote();
     else if (id === "export") onNavigateToTab?.("export");
     else if (id === "delete" && activeNoteId) handleDeleteNote(activeNoteId);
+    else if (id === "pin") handleTogglePin();
+    else if (id === "ai-title") handleGenerateTitle();
   };
+
+  // Voice dictation types into the note live; the final transcript replaces the live text
+  const handleVoiceInterim = (interimText: string) => {
+    if (voiceBaseContentRef.current === null) {
+      voiceBaseContentRef.current = currentContent;
+    }
+    const base = voiceBaseContentRef.current;
+    const separator = base && !base.endsWith("\n") && !base.endsWith(" ") ? " " : "";
+    const liveContent = base + separator + interimText;
+    setCurrentContent(liveContent);
+    latestContentRef.current = liveContent;
+  };
+
+  const handleVoiceTranscript = (finalTranscript: string) => {
+    if (typingTimerRef.current) {
+      clearTimeout(typingTimerRef.current);
+      typingTimerRef.current = null;
+    }
+
+    const base = voiceBaseContentRef.current !== null ? voiceBaseContentRef.current : currentContent;
+    voiceBaseContentRef.current = null;
+
+    const separator = base && !base.endsWith("\n") && !base.endsWith(" ") ? " " : "";
+    const newContent = base + separator + finalTranscript;
+
+    pushHistorySnapshot(base);
+    pushHistorySnapshot(newContent);
+    setCurrentContent(newContent);
+    latestContentRef.current = newContent;
+    scheduleAutoSave();
+
+    toast.success("Voice transcribed directly into note!", {
+      action: {
+        label: "Undo (Ctrl+Z)",
+        onClick: () => handleUndo(),
+      },
+      duration: 4000,
+    });
+  };
+
+  // Gemini AI Assistant: its result replaces the note's content (undoable)
+  const handleAiResult = (aiText: string) => {
+    if (typingTimerRef.current) {
+      clearTimeout(typingTimerRef.current);
+      typingTimerRef.current = null;
+    }
+    pushHistorySnapshot(currentContent);
+    pushHistorySnapshot(aiText);
+    setCurrentContent(aiText);
+    latestContentRef.current = aiText;
+    scheduleAutoSave();
+    toast.success("AI response applied!", {
+      action: {
+        label: "Undo (Ctrl+Z)",
+        onClick: () => handleUndo(),
+      },
+      duration: 5000,
+    });
+  };
+
+  // On phones the header has no room for Pin and the AI title button, so the ⋯ menu carries them
+  const moreMenuEntries: PopupMenuEntry[] = [
+    ...(isPhone
+      ? ([
+          { id: "pin", label: isPinned ? "Unpin note" : "Pin to top", icon: Pin },
+          { id: "ai-title", label: "Generate title with AI", icon: Sparkles },
+          "divider",
+        ] satisfies PopupMenuEntry[])
+      : []),
+    ...MORE_MENU.filter((entry) => onNavigateToTab || entry === "divider" || entry.id !== "export"),
+  ];
 
   return (
     <div className="flex flex-col lg:flex-row h-full min-h-0 bg-white relative overflow-hidden">
@@ -2808,12 +2903,91 @@ export function NotepadModule({
             "flex-1 min-h-0 min-w-0 flex-col bg-white overflow-hidden relative",
             mobileView === "list" ? "hidden lg:flex" : "flex"
           )}
+          // iOS draws the keyboard over the page: lift the bottom toolbar above it
+          style={keyboardInset ? { paddingBottom: keyboardInset } : undefined}
         >
-          {/* Note header: title, tags and note actions */}
+          {isPhone ? (
+            /* Phone header: back, title, note switcher and actions in one row; tags, word count
+               and save state under it */
+            <div className="shrink-0 bg-white border-b border-gray-200">
+              <div className="flex items-center gap-0.5 h-12 px-1">
+                <button
+                  type="button"
+                  onClick={() => setMobileView("list")}
+                  aria-label="Back to notes"
+                  className={PHONE_HEADER_BUTTON}
+                >
+                  <ChevronLeft className="w-6 h-6" />
+                </button>
+                <input
+                  type="text"
+                  value={currentTitle}
+                  onChange={handleTitleChange}
+                  placeholder="Untitled note"
+                  aria-label="Note title"
+                  className="keep-font-size flex-1 min-w-0 px-1 text-lg font-bold text-gray-900 bg-transparent border-none outline-none placeholder:text-gray-300 truncate"
+                />
+                {isGeneratingTitle && <Loader2 className="w-4 h-4 mx-1 animate-spin text-[#3B82F6] shrink-0" />}
+                {onOpenNotesSwitcher && (
+                  <button
+                    type="button"
+                    onClick={onOpenNotesSwitcher}
+                    aria-label="Switch note"
+                    className={PHONE_HEADER_BUTTON}
+                  >
+                    <PanelLeftOpen className="w-5 h-5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={(e) => toggleMenu("more", e)}
+                  aria-label="Note actions"
+                  aria-haspopup="menu"
+                  aria-expanded={openMenu?.id === "more"}
+                  className={cn(PHONE_HEADER_BUTTON, openMenu?.id === "more" && "bg-gray-100")}
+                >
+                  <EllipsisVertical className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2 pl-4 pr-3 pb-2">
+                {isPinned && <Pin className="w-3.5 h-3.5 text-[#F59E0B] fill-[#F59E0B] shrink-0" aria-label="Pinned" />}
+                <Tag className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                <input
+                  type="text"
+                  value={currentTags}
+                  onChange={handleTagsChange}
+                  placeholder="Add tags"
+                  aria-label="Tags"
+                  className="flex-1 min-w-0 text-gray-600 font-medium placeholder:text-gray-400 bg-transparent border-none outline-none truncate"
+                />
+                <span className="shrink-0 text-xs font-semibold text-gray-400">
+                  {wordCount} {wordCount === 1 ? "word" : "words"}
+                </span>
+                <button
+                  type="button"
+                  onClick={saveNow}
+                  aria-label="Save now"
+                  className={cn(
+                    "shrink-0 h-7 px-2 -mr-1 flex items-center gap-1 rounded-full text-xs font-bold transition cursor-pointer",
+                    saveStatus === "saved" && "text-emerald-700",
+                    saveStatus === "saving" && "text-blue-700",
+                    saveStatus === "unsaved" && "bg-amber-50 text-amber-800 active:bg-amber-100"
+                  )}
+                >
+                  {saveStatus === "saved" && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
+                  {saveStatus === "saving" && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  {saveStatus === "unsaved" && <Save className="w-3.5 h-3.5" />}
+                  <span>{saveStatus === "saved" ? "Saved" : saveStatus === "saving" ? "Saving" : "Save"}</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+          /* Note header: title, tags and note actions */
           <div className="shrink-0 p-2.5 sm:p-4 border-b-2 border-gray-200 bg-white">
-            <div className="flex items-center justify-between gap-2 max-md:flex-wrap max-md:gap-y-1.5">
-              {/* Left: Mobile Back Button + Title & Tags */}
-              <div className="flex items-center gap-2 flex-1 min-w-0 max-md:basis-full">
+            <div className="flex items-center justify-between gap-2">
+              {/* Left: Back Button (below lg) + Title & Tags */}
+              <div className="flex items-center gap-2 flex-1 min-w-0">
                 <Tooltip label="Back to notes">
                   <button
                     type="button"
@@ -2863,7 +3037,7 @@ export function NotepadModule({
               </div>
 
               {/* Right: Save, Voice, AI, Pin, More */}
-              <div className="flex items-center gap-1 sm:gap-2 shrink-0 max-md:w-full max-md:pl-9">
+              <div className="flex items-center gap-1 sm:gap-2 shrink-0">
                 <Tooltip label="Save now" shortcut="Mod+S">
                   <button
                     type="button"
@@ -2898,42 +3072,8 @@ export function NotepadModule({
 
                 {/* Live Voice STT Dictation directly into Notepad */}
                 <VoiceMicButton
-                  onInterimTranscript={(interimText) => {
-                    if (voiceBaseContentRef.current === null) {
-                      voiceBaseContentRef.current = currentContent;
-                    }
-                    const base = voiceBaseContentRef.current;
-                    const separator = base && !base.endsWith("\n") && !base.endsWith(" ") ? " " : "";
-                    const liveContent = base + separator + interimText;
-                    setCurrentContent(liveContent);
-                    latestContentRef.current = liveContent;
-                  }}
-                  onTranscript={(finalTranscript) => {
-                    if (typingTimerRef.current) {
-                      clearTimeout(typingTimerRef.current);
-                      typingTimerRef.current = null;
-                    }
-
-                    const base = voiceBaseContentRef.current !== null ? voiceBaseContentRef.current : currentContent;
-                    voiceBaseContentRef.current = null;
-
-                    const separator = base && !base.endsWith("\n") && !base.endsWith(" ") ? " " : "";
-                    const newContent = base + separator + finalTranscript;
-
-                    pushHistorySnapshot(base);
-                    pushHistorySnapshot(newContent);
-                    setCurrentContent(newContent);
-                    latestContentRef.current = newContent;
-                    scheduleAutoSave();
-
-                    toast.success("Voice transcribed directly into note!", {
-                      action: {
-                        label: "Undo (Ctrl+Z)",
-                        onClick: () => handleUndo(),
-                      },
-                      duration: 4000,
-                    });
-                  }}
+                  onInterimTranscript={handleVoiceInterim}
+                  onTranscript={handleVoiceTranscript}
                   variant="rose"
                   size="sm"
                   label="Voice (Live)"
@@ -2942,24 +3082,7 @@ export function NotepadModule({
                 {/* Gemini AI Assistant */}
                 <AIMagicButton
                   getText={() => currentContent}
-                  onResult={(aiText) => {
-                    if (typingTimerRef.current) {
-                      clearTimeout(typingTimerRef.current);
-                      typingTimerRef.current = null;
-                    }
-                    pushHistorySnapshot(currentContent);
-                    pushHistorySnapshot(aiText);
-                    setCurrentContent(aiText);
-                    latestContentRef.current = aiText;
-                    scheduleAutoSave();
-                    toast.success("AI response applied!", {
-                      action: {
-                        label: "Undo (Ctrl+Z)",
-                        onClick: () => handleUndo(),
-                      },
-                      duration: 5000,
-                    });
-                  }}
+                  onResult={handleAiResult}
                   context={`Project Note: ${currentTitle}`}
                   variant="secondary"
                   size="sm"
@@ -2993,6 +3116,7 @@ export function NotepadModule({
               </div>
             </div>
           </div>
+          )}
 
           {/* Back to where a [[link]] was followed from */}
           {backTargetId && (
@@ -3007,10 +3131,23 @@ export function NotepadModule({
           )}
 
           {/* Formatting ribbon: one row that scrolls sideways on narrow screens. Its menus are
-              fixed-position layers, so the scrolling row can't clip them. */}
+              fixed-position layers, so the scrolling row can't clip them. On phones it sits at the
+              bottom, under the thumb and just above the keyboard, with Voice and AI beside it. */}
           <div
             onMouseDown={keepEditorFocus}
-            className="shrink-0 px-2 sm:px-4 py-1 bg-[#F3F4F6] border-b-2 border-gray-200 flex items-center gap-0.5 sm:gap-1 overflow-x-auto select-none no-scrollbar"
+            className={cn(
+              "shrink-0 flex items-center select-none",
+              isPhone
+                ? "order-last bg-white border-t border-gray-200 pl-1 pr-1.5 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]"
+                : "px-2 sm:px-4 py-1 bg-[#F3F4F6] border-b-2 border-gray-200"
+            )}
+          >
+          <div
+            className={cn(
+              "flex-1 min-w-0 flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar",
+              // Phones: the row's end fades out to show it scrolls; the padding lets the last button clear the fade
+              isPhone && "pr-6 [mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)]"
+            )}
           >
             <Tooltip label="Undo" shortcut="Mod+Z">
               <button type="button" onClick={handleUndo} disabled={historyIndex <= 0} className={RIBBON_BUTTON}>
@@ -3076,7 +3213,7 @@ export function NotepadModule({
                 className={cn(RIBBON_BUTTON, "text-[#3B82F6] font-bold bg-blue-50 hover:bg-blue-100")}
               >
                 <CheckSquare className="w-4 h-4" />
-                <span className="text-[11px] whitespace-nowrap">Checkbox</span>
+                <span className="text-[11px] whitespace-nowrap max-md:hidden">Checkbox</span>
               </button>
             </Tooltip>
 
@@ -3103,11 +3240,40 @@ export function NotepadModule({
             </Tooltip>
           </div>
 
-          {/* Editor: the only part that scrolls */}
-          <div className="flex-1 min-h-0 flex flex-col p-2 sm:p-6 bg-white">
+          {/* Phones: Voice and AI stay in view at the toolbar's end (outside the scrolling row,
+              which would clip their menus); the menus open upward. Both menus are 18rem wide and
+              hang left from their button's right edge; in this order both fit a 360px screen. */}
+          {isPhone && (
+            <div className="shrink-0 flex items-center gap-1 pl-1.5 ml-1 border-l border-gray-200">
+              <AIMagicButton
+                getText={() => currentContent}
+                onResult={handleAiResult}
+                context={`Project Note: ${currentTitle}`}
+                variant="secondary"
+                size="sm"
+                menuSide="top"
+              />
+              <VoiceMicButton
+                onInterimTranscript={handleVoiceInterim}
+                onTranscript={handleVoiceTranscript}
+                variant="rose"
+                size="sm"
+                label=""
+                menuSide="top"
+              />
+            </div>
+          )}
+          </div>
+
+          {/* Editor: the only part that scrolls. Full-bleed on phones. */}
+          <div className={cn("flex-1 min-h-0 flex flex-col bg-white", !isPhone && "p-2 sm:p-6")}>
             <div
               ref={editorBoxRef}
-              className="flex-1 min-h-0 overflow-hidden rounded-xl bg-[#F8FAFC] border-2 border-transparent focus-within:bg-white focus-within:border-[#3B82F6] transition-colors"
+              className={cn(
+                "flex-1 min-h-0 overflow-hidden",
+                !isPhone &&
+                  "rounded-xl bg-[#F8FAFC] border-2 border-transparent focus-within:bg-white focus-within:border-[#3B82F6] transition-colors"
+              )}
             >
               <MarkdownLiveEditor
                 handleRef={markdownEditorRef}
@@ -3127,18 +3293,20 @@ export function NotepadModule({
             </div>
           </div>
 
-          {/* Bottom Notepad Info Bar */}
-          <div className="shrink-0 px-4 md:px-6 py-2 bg-[#F3F4F6] border-t-2 border-gray-200 flex items-center justify-between gap-3 text-xs font-bold text-gray-500">
-            <div className="flex items-center gap-4">
-              <span>{wordCount} words</span>
-              <span>{charCount} characters</span>
-              <span className="hidden sm:inline text-gray-400">• {readTimeMin} min read</span>
+          {/* Bottom Notepad Info Bar (phones show the word count in the header instead) */}
+          {!isPhone && (
+            <div className="shrink-0 px-4 md:px-6 py-2 bg-[#F3F4F6] border-t-2 border-gray-200 flex items-center justify-between gap-3 text-xs font-bold text-gray-500">
+              <div className="flex items-center gap-4">
+                <span>{wordCount} words</span>
+                <span>{charCount} characters</span>
+                <span className="hidden sm:inline text-gray-400">• {readTimeMin} min read</span>
+              </div>
+              <span className="hidden md:inline text-gray-400 truncate">
+                Type <kbd className="px-1.5 py-0.5 rounded bg-gray-200 text-gray-800 text-[10px]">/</kbd> for commands,{" "}
+                <kbd className="px-1.5 py-0.5 rounded bg-gray-200 text-gray-800 text-[10px]">[[</kbd> to link a note
+              </span>
             </div>
-            <span className="hidden md:inline text-gray-400 truncate">
-              Type <kbd className="px-1.5 py-0.5 rounded bg-gray-200 text-gray-800 text-[10px]">/</kbd> for commands,{" "}
-              <kbd className="px-1.5 py-0.5 rounded bg-gray-200 text-gray-800 text-[10px]">[[</kbd> to link a note
-            </span>
-          </div>
+          )}
 
           {/* Slash command palette (the same commands as the ribbon) */}
           {slashMenu && (
@@ -3342,7 +3510,7 @@ export function NotepadModule({
               ? HEADING_MENU
               : openMenu.id === "insert"
                 ? INSERT_MENU
-                : MORE_MENU.filter((entry) => onNavigateToTab || entry === "divider" || entry.id !== "export")
+                : moreMenuEntries
           }
           onSelect={handleMenuSelect}
           onClose={() => setOpenMenu(null)}

@@ -26,6 +26,8 @@ export interface AIMagicButtonProps {
   size?: "sm" | "md" | "icon";
   variant?: "primary" | "secondary" | "outline" | "ghost" | "amber" | "emerald";
   className?: string;
+  // Where the actions menu opens: below the button, or above it (in a bottom toolbar)
+  menuSide?: "top" | "bottom";
   allowedActions?: Array<
     | "grammar"
     | "professional"
@@ -45,6 +47,7 @@ export function AIMagicButton({
   size = "sm",
   variant = "amber",
   className,
+  menuSide = "bottom",
   allowedActions = [
     "grammar",
     "professional",
@@ -192,7 +195,12 @@ export function AIMagicButton({
       </Tooltip>
 
       {isOpen && (
-        <div className="absolute right-0 top-full mt-1.5 z-50 w-72 bg-white rounded-lg border-2 border-gray-200 p-1.5 space-y-1 shadow-none transition-transform duration-150">
+        <div
+          className={cn(
+            "absolute right-0 z-50 w-72 bg-white rounded-lg border-2 border-gray-200 p-1.5 space-y-1 shadow-none transition-transform duration-150",
+            menuSide === "top" ? "bottom-full mb-1.5 max-h-[min(26rem,65dvh)] overflow-y-auto" : "top-full mt-1.5"
+          )}
+        >
           <div className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-gray-400 border-b border-gray-100 flex items-center justify-between">
             <span>AI Actions</span>
             <Sparkles className="w-3 h-3 text-amber-500" />
