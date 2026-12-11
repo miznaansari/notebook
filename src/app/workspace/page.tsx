@@ -1,11 +1,12 @@
 "use client";
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar, ProjectSummary } from "@/components/layout/Sidebar";
 import { WorkspaceHeader, WorkspaceTab } from "@/components/workspace/WorkspaceHeader";
-import { NotepadModule } from "@/components/workspace/NotepadModule";
+import { NotepadModule, NotepadController } from "@/components/workspace/NotepadModule";
 import { QuestionsModule } from "@/components/workspace/QuestionsModule";
 import { MeetingPrepModule } from "@/components/workspace/MeetingPrepModule";
 import { MeetingsModule } from "@/components/workspace/MeetingsModule";
@@ -73,6 +74,15 @@ function Workspace({ user }: { user: SessionUser }) {
   const [isLoadingProject, setIsLoadingProject] = React.useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
   const [isWorkSummaryOpen, setIsWorkSummaryOpen] = React.useState(false);
+
+  // The mobile sidebar lists the project's notes: it marks the open one and opens or creates
+  // notes through the Notes tab, switching to it first (flushSync mounts it right away)
+  const [openNoteId, setOpenNoteId] = React.useState<string | null>(null);
+  const notepadRef = React.useRef<NotepadController>(null);
+  const withNotepad = (run: (notepad: NotepadController) => void) => {
+    if (activeTab !== "notes") flushSync(() => setActiveTab("notes"));
+    if (notepadRef.current) run(notepadRef.current);
+  };
 
   // Modals state
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = React.useState(false);
@@ -499,6 +509,10 @@ function Workspace({ user }: { user: SessionUser }) {
           await deleteLocalData(user.id);
         }}
         archivingProjectId={archivingProjectId}
+        notes={project && notes ? notes : undefined}
+        openNoteId={activeTab === "notes" ? openNoteId : null}
+        onSelectNote={(noteId) => withNotepad((notepad) => notepad.openNote(noteId))}
+        onNewNote={() => withNotepad((notepad) => notepad.createNote())}
         isOpen={isSidebarOpen}
         onCloseMobile={() => setIsSidebarOpen(false)}
       />
@@ -573,6 +587,8 @@ function Workspace({ user }: { user: SessionUser }) {
                     updateProjectData(project.id, { tasks: newTasks });
                   }}
                   onNavigateToTab={(tab) => setActiveTab(tab)}
+                  controllerRef={notepadRef}
+                  onOpenNoteChange={setOpenNoteId}
                 />
               )}
 

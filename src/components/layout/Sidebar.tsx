@@ -27,6 +27,8 @@ import {
   ClipboardList,
   RefreshCw,
   CloudOff,
+  CalendarDays,
+  Pin,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +36,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import type { SyncState } from "@/lib/local-db/sync";
+import { DAILY_BRIEF_ID } from "@/lib/last-open";
 
 export interface ProjectSummary {
   id: string;
@@ -53,6 +56,17 @@ export interface ProjectSummary {
   pendingTasksCount: number;
 }
 
+export interface SidebarNote {
+  id: string;
+  title: string;
+  isPinned?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+// Notes listed before "Show all"
+const NOTES_PREVIEW_COUNT = 8;
+
 interface SidebarProps {
   user: { id: string; name: string; email: string } | null;
   projects: ProjectSummary[];
@@ -69,6 +83,12 @@ interface SidebarProps {
   onArchiveProject?: (id: string, newStatus?: boolean) => void;
   onReorderProjects?: (updatedProjects: ProjectSummary[]) => void;
   archivingProjectId?: string | null;
+  // The selected project's notes, listed on mobile for quick switching
+  notes?: SidebarNote[];
+  // The open note's id, or DAILY_BRIEF_ID
+  openNoteId?: string | null;
+  onSelectNote?: (noteId: string) => void;
+  onNewNote?: () => void;
   isOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -87,6 +107,10 @@ export function Sidebar({
   onArchiveProject,
   onReorderProjects,
   archivingProjectId,
+  notes,
+  openNoteId,
+  onSelectNote,
+  onNewNote,
   isOpen,
   onCloseMobile,
 }: SidebarProps) {
@@ -94,6 +118,26 @@ export function Sidebar({
   const [searchQuery, setSearchQuery] = React.useState("");
   const [showArchived, setShowArchived] = React.useState(false);
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
+  const [showAllNotes, setShowAllNotes] = React.useState(false);
+
+  // Same order as the Notes tab: pinned first, then most recently edited
+  const sortedNotes = React.useMemo(
+    () =>
+      [...(notes ?? [])].sort((a, b) => {
+        if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+        const timeA = new Date(a.updatedAt || a.createdAt || 0).getTime();
+        const timeB = new Date(b.updatedAt || b.createdAt || 0).getTime();
+        return timeB - timeA;
+      }),
+    [notes]
+  );
+  const visibleNotes = showAllNotes ? sortedNotes : sortedNotes.slice(0, NOTES_PREVIEW_COUNT);
+  const selectedProject = projects.find((p) => p.id === selectedProjectId);
+
+  const pickNote = (noteId: string) => {
+    onSelectNote?.(noteId);
+    onCloseMobile();
+  };
 
   // Drag and drop reordering state
   const [draggedProjectId, setDraggedProjectId] = React.useState<string | null>(null);
@@ -245,6 +289,69 @@ export function Sidebar({
 
         {/* Project List */}
         <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
+          {/* The open project's notes, mobile only (on larger screens the Notes tab lists them
+              beside the editor), so switching notes doesn't mean going back to the list */}
+          {notes && onSelectNote && (
+            <div className="md:hidden pb-2.5 mb-1 border-b-2 border-gray-200 space-y-1">
+              <div className="px-2 py-1 flex items-center justify-between gap-2">
+                <div className="min-w-0 flex items-baseline gap-1.5">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-500 shrink-0">
+                    Notes ({notes.length})
+                  </span>
+                  {selectedProject && (
+                    <span className="text-[11px] font-semibold text-gray-400 truncate">{selectedProject.name}</span>
+                  )}
+                </div>
+                {onNewNote && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNewNote();
+                      onCloseMobile();
+                    }}
+                    className="shrink-0 inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-bold text-[#3B82F6] hover:bg-blue-50 active:bg-blue-100 transition cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" strokeWidth={3} />
+                    <span>New</span>
+                  </button>
+                )}
+              </div>
+
+              <SidebarNoteRow
+                label="Daily Brief"
+                icon={<CalendarDays className="w-4 h-4 text-[#3B82F6] shrink-0" strokeWidth={2.4} />}
+                isOpen={openNoteId === DAILY_BRIEF_ID}
+                onClick={() => pickNote(DAILY_BRIEF_ID)}
+              />
+              {visibleNotes.map((note) => (
+                <SidebarNoteRow
+                  key={note.id}
+                  label={note.title || "Untitled Note"}
+                  icon={
+                    note.isPinned ? (
+                      <Pin className="w-4 h-4 text-[#F59E0B] fill-[#F59E0B] shrink-0" />
+                    ) : (
+                      <FileText className="w-4 h-4 text-gray-400 shrink-0" />
+                    )
+                  }
+                  isOpen={note.id === openNoteId}
+                  onClick={() => pickNote(note.id)}
+                />
+              ))}
+
+              {sortedNotes.length > NOTES_PREVIEW_COUNT && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllNotes((v) => !v)}
+                  className="w-full flex items-center justify-center gap-1 px-2 py-2 rounded-md text-xs font-bold text-gray-500 hover:bg-white/70 transition cursor-pointer"
+                >
+                  <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", showAllNotes && "rotate-180")} />
+                  <span>{showAllNotes ? "Show fewer" : `Show all ${sortedNotes.length} notes`}</span>
+                </button>
+              )}
+            </div>
+          )}
+
           <div className="px-2 py-1 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-gray-500">
             <span>Projects ({projects.filter((p) => !p.isArchived).length})</span>
             {showArchived && <span className="text-[10px] text-amber-600 font-bold">Archived</span>}
@@ -319,7 +426,7 @@ export function Sidebar({
                       {/* Drag handle */}
                       {isReorderingAllowed && (
                         <div
-                          className="text-gray-300 group-hover:text-gray-600 cursor-grab active:cursor-grabbing p-0.5 -ml-1 shrink-0 transition opacity-0 group-hover:opacity-100"
+                          className="text-gray-300 group-hover:text-gray-600 cursor-grab active:cursor-grabbing p-0.5 -ml-1 shrink-0 transition opacity-0 group-hover:opacity-100 [@media(hover:none)]:hidden"
                           title="Drag to rearrange project order"
                           onClick={(e) => e.stopPropagation()}
                         >
@@ -345,7 +452,7 @@ export function Sidebar({
                     <div className="flex items-center gap-0.5 shrink-0">
                       {/* Quick Move Up/Down Buttons */}
                       {isReorderingAllowed && onReorderProjects && filteredProjects.length > 1 && (
-                        <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity duration-150 mr-0.5">
+                        <div className="flex items-center opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-150 mr-0.5">
                           <button
                             type="button"
                             disabled={isFirst}
@@ -386,7 +493,7 @@ export function Sidebar({
                               ? "opacity-100 text-amber-600"
                               : project.isArchived
                                 ? "text-amber-600 hover:bg-amber-100 opacity-90 hover:opacity-100"
-                                : "text-gray-400 hover:text-amber-600 hover:bg-gray-200/80 opacity-0 group-hover:opacity-100"
+                                : "text-gray-400 hover:text-amber-600 hover:bg-gray-200/80 opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
                           )}
                         >
                           {archivingProjectId === project.id ? (
@@ -487,6 +594,35 @@ export function Sidebar({
         </div>
       </aside>
     </>
+  );
+}
+
+function SidebarNoteRow({
+  label,
+  icon,
+  isOpen,
+  onClick,
+}: {
+  label: string;
+  icon: React.ReactNode;
+  isOpen: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={isOpen ? "page" : undefined}
+      className={cn(
+        "w-full flex items-center gap-2 px-2.5 py-2.5 rounded-lg text-left border-l-4 transition-colors cursor-pointer",
+        isOpen
+          ? "bg-white border-l-[#3B82F6] text-[#3B82F6] shadow-xs"
+          : "bg-white/60 border-l-transparent text-gray-800 hover:bg-white active:bg-white"
+      )}
+    >
+      {icon}
+      <span className="text-sm font-semibold truncate leading-tight">{label}</span>
+    </button>
   );
 }
 

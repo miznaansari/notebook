@@ -60,7 +60,7 @@ import { AIMagicButton } from "@/components/ui/ai-magic-button";
 import { AiActionMenu, type AiMenuAction, type AiMenuEntry, type AiMenuGroup } from "@/components/ui/ai-action-menu";
 import { MarkdownLiveEditor, MD_TASK_PREFIX, type MarkdownEditorHandle } from "./MarkdownLiveEditor";
 import type { WorkspaceTab } from "./WorkspaceHeader";
-import { getLastNoteId, setLastNoteId } from "@/lib/last-open";
+import { DAILY_BRIEF_ID, getLastNoteId, setLastNoteId } from "@/lib/last-open";
 import { DailyBriefPanel, useTodayKey } from "./DailyBriefPanel";
 import { formatBriefDate, type DailyBriefSummary } from "@/lib/daily-brief";
 import { isDefaultNoteTitle, normalizeNoteTitle, relinkNoteTitle } from "@/lib/note-links";
@@ -82,12 +82,22 @@ export interface NoteItem {
   updatedAt: string;
 }
 
+// Lets the workspace open or create notes from outside the module (the mobile sidebar)
+export interface NotepadController {
+  // A note's id, or DAILY_BRIEF_ID
+  openNote: (noteId: string) => void;
+  createNote: () => void;
+}
+
 interface NotepadModuleProps {
   projectId: string;
   notes: NoteItem[];
   tasks?: any[];
   onTasksChange?: (updatedTasks: any[]) => void;
   onNavigateToTab?: (tab: WorkspaceTab) => void;
+  controllerRef?: React.Ref<NotepadController>;
+  // The open note's id, or DAILY_BRIEF_ID
+  onOpenNoteChange?: (id: string | null) => void;
 }
 
 // Viewport rect that a floating menu or toolbar is placed against
@@ -689,9 +699,6 @@ const noteFields = (n: { title: string; content: string; description?: string | 
 const sameNoteFields = (a: NoteFields, b: NoteFields) =>
   a.title === b.title && a.content === b.content && a.description === b.description && a.tags === b.tags && a.isPinned === b.isPinned;
 
-// Stored as the "last open note" when the Daily Brief was open
-const DAILY_BRIEF_ID = "__daily_brief__";
-
 
 export function NotepadModule({
   projectId,
@@ -699,6 +706,8 @@ export function NotepadModule({
   tasks = [],
   onTasksChange,
   onNavigateToTab,
+  controllerRef,
+  onOpenNoteChange,
 }: NotepadModuleProps) {
   // Reopen what the user last had open in this project: a note that still exists, or the
   // Daily Brief (also the default, since it's the first item in every project)
@@ -1118,11 +1127,13 @@ export function NotepadModule({
     return false;
   }, [scheduleAutoSave]);
 
-  // Remember the open note (or the Daily Brief) so reopening the app lands back on it
+  // Remember the open note (or the Daily Brief) so reopening the app lands back on it, and tell
+  // the workspace, which marks it in the mobile sidebar
   React.useEffect(() => {
-    if (isDailyBriefOpen) setLastNoteId(projectId, DAILY_BRIEF_ID);
-    else if (activeNoteId) setLastNoteId(projectId, activeNoteId);
-  }, [projectId, activeNoteId, isDailyBriefOpen]);
+    const openId = isDailyBriefOpen ? DAILY_BRIEF_ID : activeNoteId;
+    if (openId) setLastNoteId(projectId, openId);
+    onOpenNoteChange?.(openId);
+  }, [projectId, activeNoteId, isDailyBriefOpen, onOpenNoteChange]);
 
   // Sync state ONLY when switching to a DIFFERENT active note
   React.useEffect(() => {
@@ -2353,6 +2364,20 @@ export function NotepadModule({
       setIsCreatingNote(false);
     }
   };
+
+  // Opening from the mobile sidebar acts like picking from the list. No deps: the handlers read
+  // this render's state, so the controller is refreshed on every render.
+  React.useImperativeHandle(controllerRef, () => ({
+    openNote: (noteId: string) => {
+      setLinkBackStack([]);
+      if (noteId === DAILY_BRIEF_ID) handleOpenDailyBrief();
+      else if (notesRef.current.some((n) => n.id === noteId)) handleSelectNote(noteId);
+    },
+    createNote: () => {
+      setLinkBackStack([]);
+      handleCreateNote();
+    },
+  }));
 
   // Follow a [[link]]: open the note with that title, or create it first if none exists yet
   const openNoteLink = async (title: string) => {
