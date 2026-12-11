@@ -60,7 +60,15 @@ import { Modal } from "@/components/ui/modal";
 import { Tooltip } from "@/components/ui/tooltip";
 import { AIMagicButton } from "@/components/ui/ai-magic-button";
 import { AiActionMenu, type AiMenuAction, type AiMenuEntry, type AiMenuGroup } from "@/components/ui/ai-action-menu";
-import { MarkdownLiveEditor, MD_TASK_PREFIX, type MarkdownEditorHandle } from "./MarkdownLiveEditor";
+import {
+  indentWidth,
+  ListScanner,
+  MarkdownLiveEditor,
+  MD_TASK_PREFIX,
+  parseListItem,
+  type ListLine,
+  type MarkdownEditorHandle,
+} from "./MarkdownLiveEditor";
 import type { WorkspaceTab } from "./WorkspaceHeader";
 import { DAILY_BRIEF_ID, getLastNoteId, setLastNoteId } from "@/lib/last-open";
 import { useIsPhone, useKeyboardInset } from "@/lib/use-viewport";
@@ -390,6 +398,420 @@ function commandEdit(
   const newLead = newLines[0].length - parsed[0].body.length;
   const map = (pos: number) => lineStart + clamp(pos - lineStart - oldLead + newLead, newLead, newLines[0].length);
   return { next, selection: [map(from), map(to)] };
+}
+
+// ---------------------------------------------------------------------------------------------
+// List editing: Enter, Tab / Shift+Tab, Backspace and numbering, as pure text transforms. Items
+// and their nesting levels are read with the editor's list model (parseListItem / ListScanner).
+
+type TextChange = { from: number; to: number; insert: string };
+
+interface ListLineInfo extends ListLine {
+  fence: number; // a fenced code line's opening fence line, else -1
+}
+
+const leadingSpace = (line: string) => /^[ \t]*/.exec(line)![0];
+
+// Fenced code is found at any indent here (CommonMark allows it inside list items), so code is
+// never taken for list items
+function analyzeLines(lines: string[]): ListLineInfo[] {
+  const scanner = new ListScanner();
+  let fence = -1;
+  return lines.map((text, i) => {
+    const line = scanner.next(text);
+    if (line.kind === "fence") fence = i;
+    return { ...line, fence: line.kind === "fence" || line.kind === "code" ? fence : -1 };
+  });
+}
+
+// Where a list ends: a line that isn't part of one (CommonMark: text at the margin, or code fenced at the margin)
+const endsList = (info: ListLineInfo, line: string) =>
+  info.kind === "text" || (info.kind === "fence" && !leadingSpace(line));
+
+const lineIndexAt = (text: string, pos: number) => {
+  let count = 0;
+  for (let i = text.indexOf("\n"); i !== -1 && i < pos; i = text.indexOf("\n", i + 1)) count++;
+  return count;
+};
+
+const lineStarts = (lines: string[]) => {
+  const starts: number[] = [];
+  let pos = 0;
+  for (const line of lines) {
+    starts.push(pos);
+    pos += line.length + 1;
+  }
+  return starts;
+};
+
+// Applies sorted, non-overlapping changes. A position after a change moves with the text after
+// it; one inside a replaced range stays within the replacement.
+function applyChanges(text: string, changes: TextChange[], selection: [number, number]): TextEdit {
+  let next = "";
+  let last = 0;
+  for (const change of changes) {
+    next += text.slice(last, change.from) + change.insert;
+    last = change.to;
+  }
+  next += text.slice(last);
+  const map = (pos: number) => {
+    let delta = 0;
+    for (const change of changes) {
+      if (pos <= change.from) break;
+      if (pos >= change.to) {
+        delta += change.insert.length - (change.to - change.from);
+        continue;
+      }
+      return change.from + delta + Math.min(pos - change.from, change.insert.length);
+    }
+    return pos + delta;
+  };
+  return { next, selection: [map(selection[0]), map(selection[1])] };
+}
+
+// The lines after item i that move with it: its children, and text and code indented under it
+function subtreeEnd(lines: string[], info: ListLineInfo[], i: number) {
+  const { level, item } = info[i];
+  let end = i + 1;
+  for (let j = i + 1; j < lines.length; j++) {
+    const line = info[j];
+    if (line.kind === "blank") continue;
+    const belongs =
+      line.kind === "item"
+        ? line.level > level
+        : line.kind === "code"
+          ? line.fence > i
+          : (line.kind === "continuation" || line.kind === "fence") && indentWidth(leadingSpace(lines[j])) > item!.width;
+    if (!belongs) break;
+    end = j + 1;
+  }
+  return end;
+}
+
+// Tab / Shift+Tab with the selection starting on a list item: each item the selection touches moves
+// one level deeper / up, with everything under it. An item goes at most one level deeper than the
+// item above it; a top-level item can't go up (only loses stray indentation). A moved numbered item
+// is numbered 1, and renumberLists then gives it its place in its new list. null when the
+// selection doesn't start on a list item.
+function listIndentEdit(text: string, selFrom: number, selTo: number, outdent: boolean): TextEdit | null {
+  const lines = text.split("\n");
+  const info = analyzeLines(lines);
+  const first = lineIndexAt(text, selFrom);
+  const last = lineIndexAt(text, selectionEndOnLine(text, selFrom, selTo));
+  if (info[first].kind !== "item") return null;
+
+  // Levels and indents as the earlier moves leave them
+  const levels = info.map((line) => line.level);
+  const indents = lines.map(leadingSpace);
+  const starts = lineStarts(lines);
+  const changes: TextChange[] = [];
+  // Replaces line j's indent (and, given digits, a numbered item's number). Each line moves once.
+  const setIndent = (j: number, indent: string, digits?: string) => {
+    const cut = digits === undefined ? indents[j].length : info[j].item!.numberTo;
+    changes.push({ from: starts[j], to: starts[j] + cut, insert: indent + (digits ?? "") });
+    indents[j] = indent;
+  };
+  // Nearest item above line i, not crossing the start of its list
+  const itemAbove = (i: number, accept: (level: number) => boolean) => {
+    for (let k = i - 1; k >= 0; k--) {
+      if (endsList(info[k], lines[k])) return -1;
+      if (info[k].kind === "item" && accept(levels[k])) return k;
+    }
+    return -1;
+  };
+
+  for (let i = first, end = first; i <= last; i++) {
+    if (info[i].kind !== "item" || i < end) continue;
+    end = subtreeEnd(lines, info, i);
+    const item = info[i].item!;
+    const level = levels[i];
+    let indent: string;
+    if (outdent) {
+      if (level === 0) {
+        if (!indents[i]) continue;
+        indent = "";
+      } else {
+        // Its parent's indent: it becomes the parent's next sibling
+        const parent = itemAbove(i, (l) => l === level - 1);
+        if (parent < 0) continue;
+        indent = indents[parent];
+      }
+    } else {
+      const above = itemAbove(i, () => true);
+      if (above < 0 || levels[above] < level) continue;
+      // Line up with its sibling-to-be, else indent to the new parent's text column (as moved so far)
+      const near = itemAbove(i, (l) => l <= level + 1);
+      if (near < 0) continue;
+      const parent = info[near].item!;
+      indent =
+        levels[near] === level + 1
+          ? indents[near]
+          : " ".repeat(indentWidth(indents[near]) + parent.childColumn - parent.width);
+    }
+    const delta = indentWidth(indent) - indentWidth(indents[i]);
+    setIndent(i, indent, item.ordered ? "1" : undefined);
+    levels[i] += outdent ? -1 : 1;
+    for (let j = i + 1; j < end; j++) {
+      if (!lines[j].trim()) continue;
+      setIndent(j, " ".repeat(Math.max(0, indentWidth(indents[j]) + delta)));
+      if (info[j].kind === "item") levels[j] += outdent ? -1 : 1;
+    }
+  }
+  if (!changes.length) return { next: text, selection: [selFrom, selTo] };
+  return applyChanges(text, changes, [selFrom, selTo]);
+}
+
+// Enter in a list item's text: the text after the caret becomes the next item at the same level
+// (a new task is unticked, a number counts on). Enter on an empty item moves it up a level, or at
+// the top level removes its marker and leaves an empty line. A bullet's or checkbox's marker is
+// hidden, so a caret before it counts as at the start of the text; a number is visible text, so
+// Enter before it is an ordinary line break. null when it isn't a list item's Enter.
+function listEnterEdit(text: string, selFrom: number, selTo: number): TextEdit | null {
+  const lines = text.split("\n");
+  const index = lineIndexAt(text, selFrom);
+  const info = analyzeLines(lines)[index];
+  if (info.kind !== "item") return null;
+  const item = info.item!;
+  const lineText = lines[index];
+  const lineStart = text.lastIndexOf("\n", selFrom - 1) + 1;
+  let offset = selFrom - lineStart;
+  if (offset < item.textStart) {
+    if (item.ordered) return null;
+    offset = item.textStart;
+  }
+  if (selFrom === selTo && !lineText.slice(item.textStart).trim()) {
+    if (info.level > 0) return listIndentEdit(text, selFrom, selTo, true);
+    return { next: text.slice(0, lineStart) + text.slice(lineStart + lineText.length), selection: [lineStart, lineStart] };
+  }
+  const marker = item.task
+    ? "- [ ] "
+    : item.ordered
+      ? `${item.number + 1}${item.delimiter} `
+      : `${item.bullet === "•" ? "-" : item.bullet} `;
+  const insert = `\n${item.indent}${marker}`;
+  const from = lineStart + offset;
+  const to = Math.max(from, selTo);
+  const caret = from + insert.length;
+  return { next: text.slice(0, from) + insert + text.slice(to), selection: [caret, caret] };
+}
+
+// Backspace with the caret at the very start of an item's text: a nested item moves up a level, a
+// top-level one loses its marker and keeps its text. The line is never joined to the one above
+// (a second Backspace does that). null when the caret isn't there.
+function listBackspaceEdit(text: string, selFrom: number, selTo: number): TextEdit | null {
+  if (selFrom !== selTo) return null;
+  const lines = text.split("\n");
+  const index = lineIndexAt(text, selFrom);
+  const info = analyzeLines(lines)[index];
+  if (info.kind !== "item") return null;
+  const item = info.item!;
+  const lineStart = text.lastIndexOf("\n", selFrom - 1) + 1;
+  const offset = selFrom - lineStart;
+  if (item.ordered ? offset !== item.textStart : offset > item.textStart) return null;
+  if (info.level > 0) return listIndentEdit(text, selFrom, selTo, true);
+  return {
+    next: text.slice(0, lineStart) + lines[index].slice(item.textStart) + text.slice(lineStart + lines[index].length),
+    selection: [lineStart, lineStart],
+  };
+}
+
+// Cheap test run on every edit: false when the edit can't have changed how any list is numbered,
+// e.g. typing in an item's text or an ordinary line, so most keystrokes skip renumbering
+function listEditMayRenumber(previous: string, text: string) {
+  if (previous === text) return false;
+  const max = Math.min(previous.length, text.length);
+  let p = 0;
+  while (p < max && previous.charCodeAt(p) === text.charCodeAt(p)) p++;
+  let s = 0;
+  while (s < max - p && previous.charCodeAt(previous.length - 1 - s) === text.charCodeAt(text.length - 1 - s)) s++;
+  const oldEnd = previous.length - s;
+  const newEnd = text.length - s;
+  if (previous.slice(p, oldEnd).includes("\n") || text.slice(p, newEnd).includes("\n")) return true;
+  // One line changed: the same line in both texts
+  const lineStart = text.lastIndexOf("\n", p - 1) + 1;
+  const lineEnd = (t: string, from: number) => {
+    const at = t.indexOf("\n", from);
+    return at === -1 ? t.length : at;
+  };
+  const oldLine = previous.slice(lineStart, lineEnd(previous, oldEnd));
+  const newLine = text.slice(lineStart, lineEnd(text, newEnd));
+  const oldItem = parseListItem(oldLine);
+  const newItem = parseListItem(newLine);
+  if (oldItem || newItem) {
+    // Typing in an item's text leaves its marker, and so the numbering, alone
+    return !(oldItem && newItem && p - lineStart >= oldItem.textStart && p - lineStart >= newItem.textStart);
+  }
+  // Other lines matter when they turn blank / not, indented / not (ending a list or not), or into a fence
+  const shape = (line: string) =>
+    !line.trim() ? "blank" : /^[ \t]*(```|~~~)/.test(line) ? "fence" : /^[ \t]/.test(line) ? "indented" : "text";
+  return shape(oldLine) !== shape(newLine);
+}
+
+interface NumberedList {
+  index: number;
+  start: number;
+  delimiter: string;
+  items: number[]; // line indexes
+  blankAfter: boolean; // a blank line came after its last item's content
+}
+
+// Splits the numbered items into lists (rules at renumberLists). startOf gives a new list's start
+// number from its first item's line.
+function numberedLists(lines: string[], info: ListLineInfo[], startOf: (line: number) => number) {
+  const lists: NumberedList[] = [];
+  const listOf = new Int32Array(lines.length).fill(-1);
+  // Per level: the open numbered list, or "bullets" while that level holds bullets / tasks
+  let open: (NumberedList | "bullets")[] = [];
+  const markBlank = (blank: boolean, upTo = open.length) => {
+    for (let l = 0; l < upTo; l++) {
+      const list = open[l];
+      if (list !== "bullets") list.blankAfter = blank;
+    }
+  };
+  info.forEach((line, j) => {
+    if (endsList(line, lines[j])) {
+      open = [];
+    } else if (line.kind === "blank") {
+      markBlank(true);
+    } else if (line.kind === "continuation") {
+      markBlank(false);
+    } else if (line.kind === "item") {
+      const item = line.item!;
+      const level = line.level;
+      open.length = Math.min(open.length, level + 1);
+      // Content under an item continues the lists above it
+      markBlank(false, level);
+      const current = open[level];
+      if (!item.ordered) {
+        open[level] = "bullets";
+        return;
+      }
+      let list: NumberedList;
+      if (
+        current &&
+        current !== "bullets" &&
+        current.delimiter === item.delimiter &&
+        !(current.blankAfter && item.number <= current.start)
+      ) {
+        list = current;
+        list.items.push(j);
+        list.blankAfter = false;
+      } else {
+        list = { index: lists.length, start: startOf(j), delimiter: item.delimiter, items: [j], blankAfter: false };
+        lists.push(list);
+        open[level] = list;
+      }
+      listOf[j] = list.index;
+    }
+  });
+  return { lists, listOf };
+}
+
+const MAX_LIST_NUMBER = 999999999;
+
+// Keeps numbered lists counting 1, 2, 3... after an edit. A list is a run of numbered items at one
+// nesting level under one parent, with one delimiter ("1." or "1)", which is kept). An item of
+// another kind or delimiter at that level ends it, as does the end of the whole list (a line at
+// the margin that isn't an item). A nested list counts on its own and restarts under each parent;
+// the parent continues its count after it.
+//
+// Blank lines: CommonMark keeps items separated by blank lines one ("loose") list. Here that holds
+// unless the item after the blank line is numbered no higher than the list's start: "1. a / blank /
+// 3. b" is one list and becomes 1, 2 (an item deleted from a loose list renumbers the rest), but
+// "1. a / blank / 1. b" is two lists, so a new list typed a line below an old one starts at 1
+// instead of continuing it.
+//
+// A list keeps the number its first item starts at (a list started at 5 counts 5, 6, 7). With the
+// text from before the edit (`previous`), only the lists next to the changed lines are renumbered,
+// and stale start numbers are told from deliberate ones: when the first items of a list were
+// deleted, it starts where the old list started; when a line put into a top-level list splits it,
+// the lower part keeps counting from its own first number. Lines that were fenced code before the
+// edit, and lines that aren't numbered items, are never changed. Running it again changes nothing.
+function renumberLists(text: string, selection: [number, number], previous?: string): TextEdit {
+  const unchanged: TextEdit = { next: text, selection };
+  if (previous !== undefined && !listEditMayRenumber(previous, text)) return unchanged;
+  const lines = text.split("\n");
+  const info = analyzeLines(lines);
+  if (!info.some((line) => line.item?.ordered)) return unchanged;
+
+  // Lines the edit changed, as a line-level diff: lines before changedFrom and from changedTo on are
+  // the old lines from 0 and from oldChangedTo on
+  let changedFrom = 0;
+  let changedTo = lines.length;
+  let oldChangedTo = 0;
+  let old: { info: ListLineInfo[]; lists: NumberedList[]; listOf: Int32Array } | null = null;
+  if (previous !== undefined) {
+    const oldLines = previous.split("\n");
+    while (changedFrom < lines.length && changedFrom < oldLines.length && lines[changedFrom] === oldLines[changedFrom]) {
+      changedFrom++;
+    }
+    let same = 0;
+    while (
+      same < lines.length - changedFrom &&
+      same < oldLines.length - changedFrom &&
+      lines[lines.length - 1 - same] === oldLines[oldLines.length - 1 - same]
+    ) {
+      same++;
+    }
+    changedTo = lines.length - same;
+    oldChangedTo = oldLines.length - same;
+    const oldInfo = analyzeLines(oldLines);
+    old = { info: oldInfo, ...numberedLists(oldLines, oldInfo, (j) => oldInfo[j].item!.number) };
+  }
+  const oldIndex = (j: number) => (!old ? j : j < changedFrom ? j : j >= changedTo ? j - changedTo + oldChangedTo : -1);
+  const oldUnchanged = (k: number) => k < changedFrom || k >= oldChangedTo;
+
+  const startOf = (j: number) => {
+    const number = info[j].item!.number;
+    const k = oldIndex(j);
+    if (!old || k < 0 || old.listOf[k] < 0) return number;
+    const list = old.lists[old.listOf[k]];
+    if (list.items[0] === k) return number;
+    const split = list.items.some((other) => other < k && oldUnchanged(other));
+    return split && info[j].level === 0 ? number : list.start;
+  };
+  const { lists } = numberedLists(lines, info, startOf);
+
+  // Lists in scope: with `previous`, those in a list block touching the changed lines or the
+  // lines either side of them
+  let inScope: (list: NumberedList) => boolean = () => true;
+  if (old) {
+    const block = new Int32Array(lines.length).fill(-1);
+    let current = -1;
+    let count = 0;
+    info.forEach((line, j) => {
+      if (endsList(line, lines[j])) current = -1;
+      else if (line.kind === "item" && current < 0) current = count++;
+      block[j] = current;
+    });
+    const touched = new Set<number>();
+    for (let j = Math.max(0, changedFrom - 1); j <= Math.min(lines.length - 1, changedTo); j++) {
+      if (block[j] >= 0) touched.add(block[j]);
+    }
+    inScope = (list) => touched.has(block[list.items[0]]);
+  }
+
+  const starts = lineStarts(lines);
+  const changes: TextChange[] = [];
+  for (const list of lists) {
+    if (!inScope(list)) continue;
+    list.items.forEach((j, n) => {
+      const k = oldIndex(j);
+      if (old && k >= 0 && (old.info[k].kind === "code" || old.info[k].kind === "fence")) return;
+      const item = info[j].item!;
+      const number = list.start + n;
+      if (number > MAX_LIST_NUMBER) return;
+      const digits = lines[j].slice(item.numberFrom, item.numberTo);
+      let wanted = String(number);
+      if (digits.length > wanted.length && digits[0] === "0") wanted = wanted.padStart(digits.length, "0");
+      if (wanted !== digits) {
+        changes.push({ from: starts[j] + item.numberFrom, to: starts[j] + item.numberTo, insert: wanted });
+      }
+    });
+  }
+  if (!changes.length) return unchanged;
+  changes.sort((a, b) => a.from - b.from);
+  return applyChanges(text, changes, selection);
 }
 
 // The selection without its leading and trailing whitespace (line breaks included)
@@ -813,6 +1235,8 @@ export function NotepadModule({
   const historyRef = React.useRef<string[]>([]);
   const historyIndexRef = React.useRef<number>(-1);
   const typingTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+  // The selection to restore once the editor shows an edit made by applyNoteEdit
+  const pendingSelectionRef = React.useRef<{ content: string; selection: [number, number] } | null>(null);
 
   // Slash Command Menu State (Notion Style)
   const [slashMenu, setSlashMenu] = React.useState<SlashMenuState | null>(null);
@@ -1353,6 +1777,38 @@ export function NotepadModule({
     );
   }, [slashMenu]);
 
+  // Applies an edit made by the app (ribbon, slash palette, list keys) to the note as one undo
+  // step: renumbers the lists it touched, records history, saves, and selects edit.selection once
+  // the editor shows the new text (the layout effect below), so the next keystroke lands there
+  const applyNoteEdit = (original: string, edit: TextEdit) => {
+    const editor = markdownEditorRef.current;
+    const { next, selection } = renumberLists(edit.next, edit.selection, original);
+    if (next === latestContentRef.current) {
+      editor?.focus();
+      editor?.setSelectionRange(selection[0], selection[1]);
+      return;
+    }
+    if (typingTimerRef.current) {
+      clearTimeout(typingTimerRef.current);
+      typingTimerRef.current = null;
+    }
+    pushHistorySnapshot(original);
+    pushHistorySnapshot(next);
+    latestContentRef.current = next;
+    pendingSelectionRef.current = { content: next, selection };
+    setCurrentContent(next);
+    scheduleAutoSave();
+  };
+
+  React.useLayoutEffect(() => {
+    const pending = pendingSelectionRef.current;
+    if (!pending || pending.content !== currentContent) return;
+    pendingSelectionRef.current = null;
+    const editor = markdownEditorRef.current;
+    editor?.focus();
+    editor?.setSelectionRange(pending.selection[0], pending.selection[1]);
+  }, [currentContent]);
+
   // Runs an editor command from the ribbon or the slash palette. `typed` is the "/filter" text to
   // remove first.
   const runEditorCommand = (cmd: EditorCommand, typed?: { from: number; to: number }) => {
@@ -1360,25 +1816,9 @@ export function NotepadModule({
     if (!editor) return;
 
     const original = latestContentRef.current;
-    const { next, selection } = commandEdit(original, editor.selectionStart, editor.selectionEnd, cmd.action, typed);
-
-    if (typingTimerRef.current) {
-      clearTimeout(typingTimerRef.current);
-      typingTimerRef.current = null;
-    }
-    pushHistorySnapshot(original);
-    pushHistorySnapshot(next);
-
-    setCurrentContent(next);
-    latestContentRef.current = next;
-    scheduleAutoSave();
+    applyNoteEdit(original, commandEdit(original, editor.selectionStart, editor.selectionEnd, cmd.action, typed));
     setSlashMenu(null);
     setBubbleToolbar(null);
-
-    setTimeout(() => {
-      editor.focus();
-      editor.setSelectionRange(selection[0], selection[1]);
-    }, 10);
   };
 
   // Slash palette pick: replaces the typed "/filter" with the command. The caret must still sit
