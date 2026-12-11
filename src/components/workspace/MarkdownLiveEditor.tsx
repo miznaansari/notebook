@@ -462,6 +462,53 @@ class BulletWidget extends WidgetType {
   }
 }
 
+// A numbered item's marker as documents show it, by nesting level, repeating: 1. / a. / i. (the
+// note keeps its digits; the notepad renumbers them as items are added, moved or removed)
+const ORDERED_STYLES = ["decimal", "alpha", "roman"] as const;
+
+function toAlpha(n: number) {
+  let label = "";
+  for (let rest = n; rest > 0; rest = Math.floor((rest - 1) / 26)) label = String.fromCharCode(97 + ((rest - 1) % 26)) + label;
+  return label;
+}
+
+const ROMAN: [number, string][] = [
+  [1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"],
+  [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"],
+];
+function toRoman(n: number) {
+  let label = "";
+  let rest = n;
+  for (const [value, digits] of ROMAN) for (; rest >= value; rest -= value) label += digits;
+  return label;
+}
+
+function orderedLabel(number: number, delimiter: string, level: number) {
+  const style = ORDERED_STYLES[level % ORDERED_STYLES.length];
+  // Letters and numerals need a positive number (roman stops at 3999); 0 and beyond stay digits
+  const ok = number >= 1 && (style !== "roman" || number < 4000);
+  const label = !ok || style === "decimal" ? String(number) : style === "alpha" ? toAlpha(number) : toRoman(number);
+  return `${label}${delimiter}`;
+}
+
+class OrderedMarkerWidget extends WidgetType {
+  constructor(readonly label: string) {
+    super();
+  }
+
+  eq(other: OrderedMarkerWidget) {
+    return other.label === this.label;
+  }
+
+  toDOM() {
+    const marker = document.createElement("span");
+    marker.className = "cm-md-ol cm-md-ol-marker";
+    // The trailing space is the gap before the text (white-space: pre keeps it)
+    marker.textContent = `${this.label} `;
+    return marker;
+  }
+}
+
 // Trailing "⋯" on task lines (only when the parent passes onTaskMenu)
 class TaskMenuWidget extends WidgetType {
   constructor(readonly open: WidgetAction) {
@@ -1472,8 +1519,9 @@ function buildDecorations(view: EditorView, hooks: PreviewHooks) {
         continue;
       }
 
-      // List items: the indent is hidden (the line's padding shows the level), bullets and tasks
-      // become a glyph / checkbox, numbers stay editable text in the marker gutter
+      // List items: the indent is hidden (the line's padding shows the level) and the marker is
+      // drawn in the gutter: a bullet glyph, a checkbox, or the number (1. / a. / i. by level). Like
+      // in a document, the caret never lands inside a marker.
       if (list.item) {
         const { indent, textStart } = list.item;
         const markerFrom = line.from + indent.length;
@@ -1486,7 +1534,8 @@ function buildDecorations(view: EditorView, hooks: PreviewHooks) {
           if (checked) out.mark(line.from + textStart, line.to, doneText);
           if (taskMenu) out.at(line.to, taskMenu);
         } else if (list.item.ordered) {
-          out.mark(markerFrom, line.from + textStart, orderedMark);
+          const label = orderedLabel(list.item.number, list.item.delimiter, list.level);
+          out.replace(markerFrom, line.from + textStart, Decoration.replace({ widget: new OrderedMarkerWidget(label) }), true);
         } else {
           out.replace(markerFrom, line.from + textStart, bulletMarkers[list.level % bulletMarkers.length], true);
         }
@@ -1603,8 +1652,8 @@ const editorTheme = EditorView.theme({
   ".cm-md-bullet-disc": { borderRadius: "50%", backgroundColor: "currentColor" },
   ".cm-md-bullet-circle": { borderRadius: "50%", border: "1.5px solid currentColor" },
   ".cm-md-bullet-square": { backgroundColor: "currentColor", transform: "scale(0.9)" },
-  // Numbers ("1. ", "10) ") right-aligned in the gutter, so 9. and 10. start their text at the same
-  // place; white-space: pre keeps the trailing space from hanging past the right edge
+  // Numbers ("1. ", "10) ", "a. ") right-aligned in the gutter, so 9. and 10. start their text at
+  // the same place; white-space: pre keeps the trailing space from hanging past the right edge
   ".cm-md-ol": {
     display: "inline-block",
     minWidth: LIST_GUTTER,
@@ -1613,6 +1662,7 @@ const editorTheme = EditorView.theme({
     whiteSpace: "pre",
     fontVariantNumeric: "tabular-nums",
   },
+  ".cm-md-ol-marker": { ...NO_TOUCH_CHROME },
   ".cm-md-done": { textDecoration: "line-through", color: "#9ca3af" },
   ".cm-md-taskmenu": {
     display: "inline-flex",

@@ -118,9 +118,13 @@ interface NotepadModuleProps {
 // Viewport rect that a floating menu or toolbar is placed against
 type AnchorRect = { left: number; right: number; top: number; bottom: number };
 
+// Selected text without its surrounding whitespace, and where it is in the note
+type SelectionSnapshot = { selectedText: string; start: number; end: number };
+
 interface ContextMenuState {
   anchor: AnchorRect;
-  // The selection toolbar's AI button, when it opened the menu (pressing it again closes it)
+  // The AI button that opened the menu (selection toolbar, or the toolbar's AI button for a touch
+  // selection): pressing it again closes it
   trigger?: HTMLElement;
   selectedText: string;
   selectionStart: number;
@@ -563,9 +567,9 @@ function listIndentEdit(text: string, selFrom: number, selTo: number, outdent: b
 
 // Enter in a list item's text: the text after the caret becomes the next item at the same level
 // (a new task is unticked, a number counts on). Enter on an empty item moves it up a level, or at
-// the top level removes its marker and leaves an empty line. A bullet's or checkbox's marker is
-// hidden, so a caret before it counts as at the start of the text; a number is visible text, so
-// Enter before it is an ordinary line break. null when it isn't a list item's Enter.
+// the top level removes its marker and leaves an empty line. Every marker (bullet, number,
+// checkbox) is drawn in the gutter, so a caret before it counts as at the start of the text. null
+// when it isn't a list item's Enter.
 function listEnterEdit(text: string, selFrom: number, selTo: number): TextEdit | null {
   const lines = text.split("\n");
   const index = lineIndexAt(text, selFrom);
@@ -574,11 +578,7 @@ function listEnterEdit(text: string, selFrom: number, selTo: number): TextEdit |
   const item = info.item!;
   const lineText = lines[index];
   const lineStart = text.lastIndexOf("\n", selFrom - 1) + 1;
-  let offset = selFrom - lineStart;
-  if (offset < item.textStart) {
-    if (item.ordered) return null;
-    offset = item.textStart;
-  }
+  const offset = Math.max(selFrom - lineStart, item.textStart);
   if (selFrom === selTo && !lineText.slice(item.textStart).trim()) {
     if (info.level > 0) return listIndentEdit(text, selFrom, selTo, true);
     return { next: text.slice(0, lineStart) + text.slice(lineStart + lineText.length), selection: [lineStart, lineStart] };
@@ -607,12 +607,44 @@ function listBackspaceEdit(text: string, selFrom: number, selTo: number): TextEd
   const item = info.item!;
   const lineStart = text.lastIndexOf("\n", selFrom - 1) + 1;
   const offset = selFrom - lineStart;
-  if (item.ordered ? offset !== item.textStart : offset > item.textStart) return null;
+  if (offset > item.textStart) return null;
   if (info.level > 0) return listIndentEdit(text, selFrom, selTo, true);
   return {
     next: text.slice(0, lineStart) + lines[index].slice(item.textStart) + text.slice(lineStart + lines[index].length),
     selection: [lineStart, lineStart],
   };
+}
+
+// Shortcuts typed at the start of a line (after any indent) and turned into a block by the space
+// after them. "- ", "1. ", "1) ", "# " and "> " need none: they already are Markdown.
+const SPACE_SHORTCUTS: Record<string, string> = {
+  "*": "- ",
+  "[]": "- [ ] ",
+  "[ ]": "- [ ] ",
+  "[x]": "- [x] ",
+  "[X]": "- [x] ",
+  "/--checkbox": "- [ ] ",
+  "/checkbox": "- [ ] ",
+  "/task": "- [ ] ",
+};
+
+// The edit a space shortcut makes when `text` is `previous` with one space typed before `caret`,
+// or null. Works from the typed text rather than the key, as phone keyboards send no key event
+// for the space bar. Never inside fenced code.
+function spaceShortcutEdit(previous: string, text: string, caret: number): TextEdit | null {
+  if (text.length !== previous.length + 1 || caret < 1 || text[caret - 1] !== " ") return null;
+  const lineStart = text.lastIndexOf("\n", caret - 2) + 1;
+  const typed = text.slice(lineStart, caret - 1);
+  const indent = leadingSpace(typed);
+  const replacement = SPACE_SHORTCUTS[typed.slice(indent.length)];
+  if (!replacement) return null;
+  if (text.slice(0, caret - 1) + text.slice(caret) !== previous) return null;
+  const lines = text.split("\n");
+  const kind = analyzeLines(lines)[lineIndexAt(text, lineStart)].kind;
+  if (kind === "code" || kind === "fence") return null;
+  const next = text.slice(0, lineStart) + indent + replacement + text.slice(caret);
+  const at = lineStart + indent.length + replacement.length;
+  return { next, selection: [at, at] };
 }
 
 // Cheap test run on every edit: false when the edit can't have changed how any list is numbered,
@@ -880,15 +912,15 @@ const FORMATS = {
 const RIBBON_FORMATS = [FORMATS.bold, FORMATS.italic, FORMATS.strike, FORMATS.highlight];
 const BUBBLE_FORMATS = [FORMATS.bold, FORMATS.italic, FORMATS.code, FORMATS.highlight];
 
-// Toolbar buttons are at least 36px square on small screens, so they're easy to tap
+// Phone sizes follow the mobile size standard (globals.css): tap targets at least 44px square
 const RIBBON_BUTTON =
-  "shrink-0 inline-flex items-center justify-center gap-1 p-1.5 max-md:min-w-9 max-md:min-h-9 rounded text-gray-700 hover:bg-gray-200 transition cursor-pointer disabled:opacity-30 disabled:hover:bg-transparent";
-const RIBBON_DIVIDER = "w-px h-4 bg-gray-300 mx-0.5 sm:mx-1 shrink-0";
-// Icon buttons in the phone note header: 40px, an easy thumb target
+  "shrink-0 inline-flex items-center justify-center gap-1 p-1.5 max-md:min-w-11 max-md:min-h-11 rounded max-md:rounded-lg text-gray-700 hover:bg-gray-200 active:bg-gray-200 transition cursor-pointer disabled:opacity-30 disabled:hover:bg-transparent";
+const RIBBON_DIVIDER = "w-px h-4 max-md:h-6 bg-gray-300 mx-0.5 sm:mx-1 max-md:mx-0 shrink-0";
+// Icon buttons in the phone note header: 44px
 const PHONE_HEADER_BUTTON =
-  "shrink-0 h-10 w-10 flex items-center justify-center rounded-full text-gray-700 hover:bg-gray-100 active:bg-gray-200 transition cursor-pointer";
+  "shrink-0 h-11 w-11 flex items-center justify-center rounded-full text-gray-700 hover:bg-gray-100 active:bg-gray-200 transition cursor-pointer";
 const BUBBLE_BUTTON =
-  "inline-flex items-center justify-center gap-1 p-1.5 max-md:min-w-9 max-md:min-h-9 rounded-md hover:bg-blue-50 hover:text-[#3B82F6] transition cursor-pointer disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1 p-1.5 max-md:min-w-11 max-md:min-h-11 rounded-md hover:bg-blue-50 hover:text-[#3B82F6] transition cursor-pointer disabled:opacity-50";
 
 // Tailwind's md breakpoint: below it the slash palette is a bottom sheet
 const WIDE_SCREEN = "(min-width: 48rem)";
@@ -1096,7 +1128,7 @@ function PopupMenu({
                 onSelect(entry.id);
               }}
               className={cn(
-                "w-full flex items-center gap-2 px-2 py-1.5 max-md:py-2.5 rounded-md text-left text-xs font-semibold outline-none transition cursor-pointer",
+                "w-full flex items-center gap-2 px-2 py-1.5 max-md:min-h-11 max-md:px-3 max-md:text-sm rounded-md text-left text-xs font-semibold outline-none transition cursor-pointer",
                 entry.danger
                   ? "text-red-600 hover:bg-red-50 focus-visible:bg-red-50"
                   : "text-gray-700 hover:bg-blue-50 hover:text-[#3B82F6] focus-visible:bg-blue-50 focus-visible:text-[#3B82F6]"
@@ -1248,6 +1280,12 @@ export function NotepadModule({
   const [contextMenu, setContextMenu] = React.useState<ContextMenuState | null>(null);
   const [isAiProcessingSelection, setIsAiProcessingSelection] = React.useState(false);
   const [activeAiAction, setActiveAiAction] = React.useState<string | null>(null);
+
+  // Text selected by touch. The OS shows its own handles and menu for it (no selection toolbar,
+  // no AI context menu), and the toolbar's AI button acts on it (see selectionAiButtonProps).
+  const [touchSelection, setTouchSelection] = React.useState<SelectionSnapshot | null>(null);
+  // The kind of pointer that last went down in the editor: "touch", or "mouse" (a pen too)
+  const editorPointerRef = React.useRef<"touch" | "mouse" | null>(null);
 
   // Task AI Deliverable Modal State
   const [taskDeliverableModal, setTaskDeliverableModal] = React.useState<{
@@ -1977,253 +2015,125 @@ export function NotepadModule({
       }
     }
 
-    // 3. Tab & Shift+Tab Indentation
+    // Keys an input method is composing with belong to it
+    if (e.isComposing) return;
+
+    // 3. Tab & Shift+Tab: a list item moves a level deeper / up with everything under it; any
+    // other line is indented / outdented by two spaces
     if (e.key === "Tab") {
       e.preventDefault();
+      const listEdit = listIndentEdit(value, selectionStart, selectionEnd, e.shiftKey);
+      if (listEdit) {
+        applyNoteEdit(value, listEdit);
+        return;
+      }
       const lineStart = value.lastIndexOf("\n", selectionStart - 1) + 1;
-      const currentLine = value.substring(lineStart, selectionStart);
-
       if (e.shiftKey) {
-        // Outdent 2 spaces if present
-        if (currentLine.startsWith("  ")) {
-          const newContent = value.substring(0, lineStart) + currentLine.substring(2) + value.substring(selectionStart);
-          setCurrentContent(newContent);
-          latestContentRef.current = newContent;
-          scheduleAutoSave();
-          setTimeout(() => {
-            editor.setSelectionRange(Math.max(lineStart, selectionStart - 2), Math.max(lineStart, selectionEnd - 2));
-          }, 0);
+        if (value.substring(lineStart, selectionStart).startsWith("  ")) {
+          applyNoteEdit(value, {
+            next: value.substring(0, lineStart) + value.substring(lineStart + 2),
+            selection: [Math.max(lineStart, selectionStart - 2), Math.max(lineStart, selectionEnd - 2)],
+          });
         }
       } else {
-        // Indent 2 spaces
-        const newContent = value.substring(0, lineStart) + "  " + value.substring(lineStart);
-        setCurrentContent(newContent);
-        latestContentRef.current = newContent;
-        scheduleAutoSave();
-        setTimeout(() => {
-          editor.setSelectionRange(selectionStart + 2, selectionEnd + 2);
-        }, 0);
+        applyNoteEdit(value, {
+          next: value.substring(0, lineStart) + "  " + value.substring(lineStart),
+          selection: [selectionStart + 2, selectionEnd + 2],
+        });
       }
       return;
     }
 
-    // 4. Smart ENTER Key for Lists (- Bullet, 1. Numbered, - [ ] Task, > Quote)
+    // 4. Smart Enter: lists (- bullet, 1. / 1) numbered, - [ ] task), /task shortcut, > quote
     if (e.key === "Enter" && !e.shiftKey) {
+      const listEdit = listEnterEdit(value, selectionStart, selectionEnd);
+      if (listEdit) {
+        e.preventDefault();
+        applyNoteEdit(value, listEdit);
+        return;
+      }
+
       const lineStart = value.lastIndexOf("\n", selectionStart - 1) + 1;
       const currentLine = value.substring(lineStart, selectionStart);
 
-      // A) Checkbox Task: - [ ] or - [x]
-      const taskMatch = currentLine.match(/^(\s*)-\s*\[([ xX])?\]\s*(.*)$/);
-      if (taskMatch) {
-        const indent = taskMatch[1];
-        const taskText = taskMatch[3];
-
-        if (taskText.trim().length === 0) {
-          // Empty task item: Clear task marker on enter (exit list mode)
-          e.preventDefault();
-          const newContent = value.substring(0, lineStart) + value.substring(selectionStart);
-          setCurrentContent(newContent);
-          latestContentRef.current = newContent;
-          scheduleAutoSave();
-          setTimeout(() => {
-            editor.setSelectionRange(lineStart, lineStart);
-          }, 0);
-          return;
-        }
-
-        // Continue task list on next line
-        e.preventDefault();
-        const continuation = `\n${indent}- [ ] `;
-        const newContent = value.substring(0, selectionStart) + continuation + value.substring(selectionEnd);
-
-        if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-        pushHistorySnapshot(value);
-        pushHistorySnapshot(newContent);
-
-        setCurrentContent(newContent);
-        latestContentRef.current = newContent;
-        scheduleAutoSave();
-        setTimeout(() => {
-          editor.setSelectionRange(selectionStart + continuation.length, selectionStart + continuation.length);
-        }, 0);
-        return;
-      }
-
-      // A.2) Custom Task Shortcut syntax on Enter: /--checkbox <task> --/ or /--checkbox <task>
+      // Custom task shortcut on Enter: /--checkbox <task> --/ or /--checkbox <task>
       const customTaskMatch = currentLine.match(/^(\s*)(?:\/--checkbox|\/checkbox|\/task)\s+(.*?)(?:\s*--\/)?$/i);
       if (customTaskMatch) {
+        e.preventDefault();
         const indent = customTaskMatch[1] || "";
-        const taskText = customTaskMatch[2].trim();
-        e.preventDefault();
-        const replacementLine = `${indent}- [ ] ${taskText}\n${indent}- [ ] `;
-        const newContent = value.substring(0, lineStart) + replacementLine + value.substring(selectionEnd);
-
-        if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-        pushHistorySnapshot(value);
-        pushHistorySnapshot(newContent);
-
-        setCurrentContent(newContent);
-        latestContentRef.current = newContent;
-        scheduleAutoSave();
-        setTimeout(() => {
-          const newPos = lineStart + replacementLine.length;
-          editor.setSelectionRange(newPos, newPos);
-        }, 0);
+        const replacementLine = `${indent}- [ ] ${customTaskMatch[2].trim()}\n${indent}- [ ] `;
+        const caret = lineStart + replacementLine.length;
+        applyNoteEdit(value, {
+          next: value.substring(0, lineStart) + replacementLine + value.substring(selectionEnd),
+          selection: [caret, caret],
+        });
         return;
       }
 
-      // B) Numbered List: 1. Item
-      const numMatch = currentLine.match(/^(\s*)(\d+)\.\s+(.*)$/);
-      if (numMatch) {
-        const indent = numMatch[1];
-        const currentNum = parseInt(numMatch[2], 10);
-        const itemText = numMatch[3];
-
-        if (itemText.trim().length === 0) {
-          e.preventDefault();
-          const newContent = value.substring(0, lineStart) + value.substring(selectionStart);
-          setCurrentContent(newContent);
-          latestContentRef.current = newContent;
-          scheduleAutoSave();
-          setTimeout(() => {
-            editor.setSelectionRange(lineStart, lineStart);
-          }, 0);
-          return;
-        }
-
-        e.preventDefault();
-        const nextNum = currentNum + 1;
-        const continuation = `\n${indent}${nextNum}. `;
-        const newContent = value.substring(0, selectionStart) + continuation + value.substring(selectionEnd);
-
-        if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-        pushHistorySnapshot(value);
-        pushHistorySnapshot(newContent);
-
-        setCurrentContent(newContent);
-        latestContentRef.current = newContent;
-        scheduleAutoSave();
-        setTimeout(() => {
-          editor.setSelectionRange(selectionStart + continuation.length, selectionStart + continuation.length);
-        }, 0);
-        return;
-      }
-
-      // C) Bulleted List: - Item or * Item or • Item
-      const bulletMatch = currentLine.match(/^(\s*)([-*•])\s+(.*)$/);
-      if (bulletMatch) {
-        const indent = bulletMatch[1];
-        const itemText = bulletMatch[3];
-
-        if (itemText.trim().length === 0) {
-          e.preventDefault();
-          const newContent = value.substring(0, lineStart) + value.substring(selectionStart);
-          setCurrentContent(newContent);
-          latestContentRef.current = newContent;
-          scheduleAutoSave();
-          setTimeout(() => {
-            editor.setSelectionRange(lineStart, lineStart);
-          }, 0);
-          return;
-        }
-
-        e.preventDefault();
-        const continuation = `\n${indent}- `;
-        const newContent = value.substring(0, selectionStart) + continuation + value.substring(selectionEnd);
-
-        if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-        pushHistorySnapshot(value);
-        pushHistorySnapshot(newContent);
-
-        setCurrentContent(newContent);
-        latestContentRef.current = newContent;
-        scheduleAutoSave();
-        setTimeout(() => {
-          editor.setSelectionRange(selectionStart + continuation.length, selectionStart + continuation.length);
-        }, 0);
-        return;
-      }
-
-      // D) Blockquote: > Quote
+      // Blockquote: Enter continues the quote; on an empty quote line it ends it
       const quoteMatch = currentLine.match(/^(\s*)>\s*(.*)$/);
       if (quoteMatch) {
-        const indent = quoteMatch[1];
-        const itemText = quoteMatch[2];
-
-        if (itemText.trim().length === 0) {
-          e.preventDefault();
-          const newContent = value.substring(0, lineStart) + value.substring(selectionStart);
-          setCurrentContent(newContent);
-          latestContentRef.current = newContent;
-          scheduleAutoSave();
-          setTimeout(() => {
-            editor.setSelectionRange(lineStart, lineStart);
-          }, 0);
+        e.preventDefault();
+        if (!quoteMatch[2].trim()) {
+          applyNoteEdit(value, {
+            next: value.substring(0, lineStart) + value.substring(selectionStart),
+            selection: [lineStart, lineStart],
+          });
           return;
         }
-
-        e.preventDefault();
-        const continuation = `\n${indent}> `;
-        const newContent = value.substring(0, selectionStart) + continuation + value.substring(selectionEnd);
-        setCurrentContent(newContent);
-        latestContentRef.current = newContent;
-        scheduleAutoSave();
-        setTimeout(() => {
-          editor.setSelectionRange(selectionStart + continuation.length, selectionStart + continuation.length);
-        }, 0);
+        const continuation = `\n${quoteMatch[1]}> `;
+        const caret = selectionStart + continuation.length;
+        applyNoteEdit(value, {
+          next: value.substring(0, selectionStart) + continuation + value.substring(selectionEnd),
+          selection: [caret, caret],
+        });
         return;
       }
     }
 
-    // 5. Live Space Key Auto-Transformations (# , ## , - , [] , 1. , > , /--checkbox )
-    if (e.key === " " && selectionStart === selectionEnd) {
-      const lineStart = value.lastIndexOf("\n", selectionStart - 1) + 1;
-      const linePrefix = value.substring(lineStart, selectionStart);
-
-      const triggers: Array<{ pattern: string; replaceWith: string }> = [
-        { pattern: "###", replaceWith: "### " },
-        { pattern: "##", replaceWith: "## " },
-        { pattern: "#", replaceWith: "# " },
-        { pattern: "/--checkbox", replaceWith: "- [ ] " },
-        { pattern: "/checkbox", replaceWith: "- [ ] " },
-        { pattern: "/task", replaceWith: "- [ ] " },
-        { pattern: "-", replaceWith: "- " },
-        { pattern: "*", replaceWith: "- " },
-        { pattern: "[]", replaceWith: "- [ ] " },
-        { pattern: "[ ]", replaceWith: "- [ ] " },
-        { pattern: "[x]", replaceWith: "- [x] " },
-        { pattern: "[X]", replaceWith: "- [x] " },
-        { pattern: "1.", replaceWith: "1. " },
-        { pattern: ">", replaceWith: "> " },
-      ];
-
-      for (const t of triggers) {
-        if (linePrefix === t.pattern) {
-          e.preventDefault();
-          const newContent = value.substring(0, lineStart) + t.replaceWith + value.substring(selectionStart);
-          setCurrentContent(newContent);
-          latestContentRef.current = newContent;
-          scheduleAutoSave();
-          setTimeout(() => {
-            const newPos = lineStart + t.replaceWith.length;
-            editor.setSelectionRange(newPos, newPos);
-          }, 0);
-          return;
-        }
+    // 5. Backspace at the start of a list item's text moves it up a level, or at the top level
+    // removes its marker (it is never joined to the line above on that press)
+    if (e.key === "Backspace" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const listEdit = listBackspaceEdit(value, selectionStart, selectionEnd);
+      if (listEdit) {
+        e.preventDefault();
+        applyNoteEdit(value, listEdit);
       }
+      return;
     }
+
+    // Space shortcuts ("- ", "* ", "1. ", "[] ", "/task "...) run on the typed text in
+    // handleContentChange: phone keyboards don't send a key event for the space bar
   };
 
   // Markdown Editor Change Handler (debounced history snapshot & slash command detection & /--checkbox auto-transform)
-  const handleContentChange = (val: string, cursorPos: number) => {
+  const handleContentChange = (val: string, typedCaret: number) => {
+    // The editor reports "\n" breaks; a note saved with "\r\n" is compared line for line too
+    const previous = latestContentRef.current.includes("\r")
+      ? latestContentRef.current.replace(/\r\n?/g, "\n")
+      : latestContentRef.current;
+
+    // A space typed after a shortcut at the start of a line turns it into that block, as one undo step
+    const shortcut = spaceShortcutEdit(previous, val, typedCaret);
+    if (shortcut) {
+      applyNoteEdit(previous, shortcut);
+      return;
+    }
     // Auto-detect and transform inline /--checkbox ... --/ syntax
     let nextVal = val;
     if (nextVal.includes("/--checkbox") && nextVal.includes("--/")) {
       nextVal = nextVal.replace(/\/--checkbox\s*(.*?)\s*--\//gi, "- [ ] $1");
     }
 
+    // Numbered lists count on after edits typed into the editor (Enter mid-list, deleting, pasting
+    // or moving items); the editor maps the caret through the new numbers. Undo / redo restore
+    // their text without coming through here, so they're never renumbered.
+    const renumbered = renumberLists(nextVal, [typedCaret, typedCaret], previous);
+    nextVal = renumbered.next;
+    const cursorPos = renumbered.selection[0];
+
     // Typed "[[": offer the note link picker at the caret (layout is read after CodeMirror's update)
-    if (nextVal.length > currentContent.length && nextVal.slice(cursorPos - 2, cursorPos) === "[[" && !nextVal.slice(cursorPos).startsWith("]]")) {
+    if (nextVal.length > previous.length && nextVal.slice(cursorPos - 2, cursorPos) === "[[" && !nextVal.slice(cursorPos).startsWith("]]")) {
       requestAnimationFrame(() => {
         const coords = markdownEditorRef.current?.getSelectionCoords();
         if (!coords) return;
@@ -2262,8 +2172,27 @@ export function NotepadModule({
     }
   };
 
-  // Selection changes: the floating toolbar follows the selection, and the slash palette closes once
-  // the caret leaves the typed "/filter"
+  // Whether the editor is being used by touch: always on a phone layout (a pen or a stylus there
+  // still gets the OS's own selection menu); elsewhere the pointer that last went down in it
+  // decides (a keyboard selection follows it); before any, a coarse primary pointer (tablet)
+  const isTouchInput = () =>
+    isPhone ||
+    (editorPointerRef.current ? editorPointerRef.current === "touch" : window.matchMedia("(pointer: coarse)").matches);
+
+  // A pointer going down in the editor. Moving between mouse and touch drops the menus opened
+  // for the other (the selection toolbar, the AI menu, a touch selection's AI target).
+  const noteEditorPointer = (pointerType: string) => {
+    const kind = pointerType === "touch" ? "touch" : "mouse";
+    const wasTouch = isTouchInput();
+    editorPointerRef.current = kind;
+    if (wasTouch === (kind === "touch")) return;
+    setBubbleToolbar(null);
+    setContextMenu(null);
+    setTouchSelection(null);
+  };
+
+  // Selection changes: the floating toolbar follows a mouse selection, and the slash palette closes
+  // once the caret leaves the typed "/filter"
   const handleSelectText = () => {
     const editor = markdownEditorRef.current;
     if (!editor) return;
@@ -2277,8 +2206,14 @@ export function NotepadModule({
     // The toolbar acts on the selection without surrounding whitespace (a triple-click includes the line break)
     const [start, end] = trimRange(value, selectionStart, selectionEnd);
     const selected = value.slice(start, end);
-    const coords = selected.length > 1 ? editor.getSelectionCoords() : null;
 
+    // A touch selection keeps only the OS's own selection UI
+    const touch = selected.length > 0 && isTouchInput();
+    setTouchSelection((prev) =>
+      !touch ? null : prev?.start === start && prev.end === end && prev.selectedText === selected ? prev : { selectedText: selected, start, end }
+    );
+
+    const coords = selected.length > 1 && !touch ? editor.getSelectionCoords() : null;
     if (coords) {
       setBubbleToolbar({ anchor: coords, selectedText: selected, start, end });
     } else {
@@ -2286,14 +2221,12 @@ export function NotepadModule({
     }
   };
 
-  // Selection toolbar: centered above the selection, or below it on touch screens, where the
-  // OS selection handles and menu crowd the space above
+  // Selection toolbar: centered above the selection (mouse and pen only; see handleSelectText)
   const bubbleToolbarRef = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
     const el = bubbleToolbarRef.current;
     if (!bubbleToolbar || !el) return;
-    const isTouch = window.matchMedia("(pointer: coarse)").matches;
-    placePopover(el, bubbleToolbar.anchor, isTouch ? "below" : "above", "center", isTouch ? 28 : 8);
+    placePopover(el, bubbleToolbar.anchor, "above", "center", 8);
   }, [bubbleToolbar]);
 
   // Slash palette: just below the caret where "/" was typed (above it when there's no room). On
@@ -2352,6 +2285,15 @@ export function NotepadModule({
     const editor = markdownEditorRef.current;
     if (!editor) return;
 
+    // A long-press (or the menu key after touch) is the OS's: blocking it would cancel the native
+    // text selection on Android. Phones always keep the OS menu. Older browsers send it without a
+    // pointer type.
+    const pointerType = "pointerType" in e ? (e as PointerEvent).pointerType : "";
+    if (isPhone || (pointerType ? pointerType === "touch" : isTouchInput())) {
+      setContextMenu(null);
+      return;
+    }
+
     let selectedText = "";
     let start = 0;
     let end = 0;
@@ -2382,6 +2324,39 @@ export function NotepadModule({
     } else {
       setContextMenu(null);
     }
+  };
+
+  // The toolbar's AI button (header, or the phone toolbar) acts on the whole note, except while
+  // text is selected by touch: then it opens the selection's AI menu (the one right-click and the
+  // selection toolbar open), as touch gets neither. Spread on a wrapper around the AI button. The
+  // selection is read when the press starts, before anything the tap does to it.
+  const selectionAiPressRef = React.useRef<{ selection: SelectionSnapshot | null } | null>(null);
+  const selectionAiButtonProps = {
+    onPointerDownCapture: () => {
+      selectionAiPressRef.current = { selection: touchSelection };
+    },
+    onClickCapture: (e: React.MouseEvent<HTMLElement>) => {
+      const press = selectionAiPressRef.current;
+      selectionAiPressRef.current = null;
+      const selection = press ? press.selection : touchSelection;
+      // Only presses on the AI button itself (not on its own open menu)
+      const button = e.currentTarget.querySelector("button");
+      if (!selection || !button || !(e.target instanceof Node) || !button.contains(e.target)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const trigger = e.currentTarget;
+      setContextMenu((menu) =>
+        menu?.trigger === trigger
+          ? null
+          : {
+              anchor: trigger.getBoundingClientRect(),
+              trigger,
+              selectedText: selection.selectedText,
+              selectionStart: selection.start,
+              selectionEnd: selection.end,
+            }
+      );
+    },
   };
 
   // Selection toolbar's AI button: toggles the same menu as right-click, under the button
@@ -3135,13 +3110,13 @@ export function NotepadModule({
           </div>
 
           <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-gray-400" />
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
               type="text"
               placeholder="Filter notes by title or tags..."
               value={searchNotes}
               onChange={(e) => setSearchNotes(e.target.value)}
-              className="w-full h-8 pl-8 pr-2.5 rounded-md bg-[#F3F4F6] text-sm font-medium text-gray-900 placeholder:text-gray-400 border-2 border-transparent outline-none focus:bg-white focus:border-[#3B82F6] transition-all"
+              className="w-full h-8 max-md:h-11 pl-8 pr-2.5 rounded-md max-md:rounded-lg bg-[#F3F4F6] text-sm font-medium text-gray-900 placeholder:text-gray-400 border-2 border-transparent outline-none focus:bg-white focus:border-[#3B82F6] transition-all"
             />
           </div>
         </div>
@@ -3182,7 +3157,7 @@ export function NotepadModule({
                     <CalendarDays className="w-4 h-4 text-[#3B82F6] shrink-0" strokeWidth={2.4} />
                     <h4 className="text-sm font-bold text-gray-900 truncate leading-tight">Daily Brief</h4>
                   </div>
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#3B82F6] shrink-0">
+                  <span className="text-[10px] max-md:text-[11px] font-extrabold uppercase tracking-wider text-[#3B82F6] shrink-0">
                     {formatBriefDate(todayKey, "short")}
                   </span>
                 </div>
@@ -3281,7 +3256,9 @@ export function NotepadModule({
                           e.stopPropagation();
                           handleDeleteNote(note.id);
                         }}
-                        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100 max-md:p-1.5 p-1 text-gray-400 hover:text-red-600 rounded transition-opacity"
+                        aria-label="Delete note"
+                        // Phones: a 44px target that overhangs the card's padding, so the card doesn't grow
+                        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100 p-1 max-md:p-0 max-md:w-11 max-md:h-11 max-md:-my-3 max-md:-mr-3 max-md:flex max-md:items-center max-md:justify-center max-md:shrink-0 text-gray-400 hover:text-red-600 rounded max-md:rounded-lg transition-opacity"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -3303,14 +3280,14 @@ export function NotepadModule({
                       {hasAiDescription && (
                         <span
                           title="AI generated note summary"
-                          className="inline-flex items-center gap-0.5 text-[9px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200/60"
+                          className="inline-flex items-center gap-0.5 text-[9px] max-md:text-[11px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200/60"
                         >
                           <Sparkles className="w-2.5 h-2.5" />
                           <span>AI</span>
                         </span>
                       )}
                       {note.tags && (
-                        <span className="truncate max-w-[100px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded font-semibold text-[10px]">
+                        <span className="truncate max-w-[100px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded font-semibold text-[10px] max-md:text-[11px]">
                           {note.tags}
                         </span>
                       )}
@@ -3390,7 +3367,7 @@ export function NotepadModule({
                 </button>
               </div>
 
-              <div className="flex items-center gap-2 pl-4 pr-3 pb-2">
+              <div className="flex items-center gap-2 pl-4 pr-3">
                 {isPinned && <Pin className="w-3.5 h-3.5 text-[#F59E0B] fill-[#F59E0B] shrink-0" aria-label="Pinned" />}
                 <Tag className="w-3.5 h-3.5 text-gray-400 shrink-0" />
                 <input
@@ -3399,7 +3376,7 @@ export function NotepadModule({
                   onChange={handleTagsChange}
                   placeholder="Add tags"
                   aria-label="Tags"
-                  className="flex-1 min-w-0 text-gray-600 font-medium placeholder:text-gray-400 bg-transparent border-none outline-none truncate"
+                  className="flex-1 min-w-0 h-11 text-gray-600 font-medium placeholder:text-gray-400 bg-transparent border-none outline-none truncate"
                 />
                 <span className="shrink-0 text-xs font-semibold text-gray-400">
                   {wordCount} {wordCount === 1 ? "word" : "words"}
@@ -3409,7 +3386,7 @@ export function NotepadModule({
                   onClick={saveNow}
                   aria-label="Save now"
                   className={cn(
-                    "shrink-0 h-7 px-2 -mr-1 flex items-center gap-1 rounded-full text-xs font-bold transition cursor-pointer",
+                    "shrink-0 h-9 px-3 -mr-1 flex items-center gap-1 rounded-full text-xs font-bold transition cursor-pointer",
                     saveStatus === "saved" && "text-emerald-700",
                     saveStatus === "saving" && "text-blue-700",
                     saveStatus === "unsaved" && "bg-amber-50 text-amber-800 active:bg-amber-100"
@@ -3519,14 +3496,16 @@ export function NotepadModule({
                   label="Voice (Live)"
                 />
 
-                {/* Gemini AI Assistant */}
-                <AIMagicButton
-                  getText={() => currentContent}
-                  onResult={handleAiResult}
-                  context={`Project Note: ${currentTitle}`}
-                  variant="secondary"
-                  size="sm"
-                />
+                {/* Gemini AI Assistant (for a touch selection: the selection's AI menu) */}
+                <div {...selectionAiButtonProps} className={cn("flex rounded-lg", touchSelection && "ring-2 ring-[#3B82F6]")}>
+                  <AIMagicButton
+                    getText={() => currentContent}
+                    onResult={handleAiResult}
+                    context={`Project Note: ${currentTitle}`}
+                    variant="secondary"
+                    size="sm"
+                  />
+                </div>
 
                 <Tooltip label={isPinned ? "Unpin note" : "Pin note"}>
                   <Button
@@ -3586,7 +3565,7 @@ export function NotepadModule({
           >
           <div
             className={cn(
-              "flex-1 min-w-0 flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar",
+              "flex-1 min-w-0 flex items-center gap-0.5 sm:gap-1 max-md:gap-2 overflow-x-auto no-scrollbar",
               // Phones: the row's end fades out to show it scrolls; the padding lets the last button clear the fade
               isPhone && "pr-6 [mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)]"
             )}
@@ -3609,19 +3588,25 @@ export function NotepadModule({
 
             <div className={RIBBON_DIVIDER} />
 
-            {RIBBON_FORMATS.map((format) => (
-              <Tooltip key={format.label} label={format.label} shortcut={format.shortcut}>
-                <button
-                  type="button"
-                  onClick={() => applyFormatting(format.marker, format.marker)}
-                  className={cn(RIBBON_BUTTON, format === FORMATS.highlight && "text-amber-600")}
-                >
-                  <format.icon className="w-4 h-4" />
-                </button>
-              </Tooltip>
-            ))}
+            {/* Bold, italic... are for mouse and keyboard: phones keep to the OS's own text menu
+                (a hardware keyboard's shortcuts still work there) */}
+            {!isPhone && (
+              <>
+                {RIBBON_FORMATS.map((format) => (
+                  <Tooltip key={format.label} label={format.label} shortcut={format.shortcut}>
+                    <button
+                      type="button"
+                      onClick={() => applyFormatting(format.marker, format.marker)}
+                      className={cn(RIBBON_BUTTON, format === FORMATS.highlight && "text-amber-600")}
+                    >
+                      <format.icon className="w-4 h-4" />
+                    </button>
+                  </Tooltip>
+                ))}
 
-            <div className={RIBBON_DIVIDER} />
+                <div className={RIBBON_DIVIDER} />
+              </>
+            )}
 
             <Tooltip label="Heading" disabled={openMenu?.id === "heading"}>
               <button
@@ -3687,14 +3672,17 @@ export function NotepadModule({
               hang left from their button's right edge; in this order both fit a 360px screen. */}
           {isPhone && (
             <div className="shrink-0 flex items-center gap-1 pl-1.5 ml-1 border-l border-gray-200">
-              <AIMagicButton
-                getText={() => currentContent}
-                onResult={handleAiResult}
-                context={`Project Note: ${currentTitle}`}
-                variant="secondary"
-                size="sm"
-                menuSide="top"
-              />
+              {/* For text selected by touch it opens the selection's AI menu instead */}
+              <div {...selectionAiButtonProps} className={cn("flex rounded-lg", touchSelection && "ring-2 ring-[#3B82F6]")}>
+                <AIMagicButton
+                  getText={() => currentContent}
+                  onResult={handleAiResult}
+                  context={`Project Note: ${currentTitle}`}
+                  variant="secondary"
+                  size="sm"
+                  menuSide="top"
+                />
+              </div>
               <VoiceMicButton
                 onInterimTranscript={handleVoiceInterim}
                 onTranscript={handleVoiceTranscript}
@@ -3711,6 +3699,8 @@ export function NotepadModule({
           <div className={cn("flex-1 min-h-0 flex flex-col bg-white", !isPhone && "p-2 sm:p-6")}>
             <div
               ref={editorBoxRef}
+              onPointerDownCapture={(e) => noteEditorPointer(e.pointerType)}
+              onTouchStartCapture={() => noteEditorPointer("touch")}
               className={cn(
                 "flex-1 min-h-0 overflow-hidden",
                 !isPhone &&
@@ -3761,7 +3751,7 @@ export function NotepadModule({
               className="fixed left-0 top-0 z-50 flex flex-col bg-white border-gray-300 shadow-xl overflow-hidden select-none md:w-72 md:max-h-80 md:rounded-xl md:border-2 max-md:rounded-t-xl max-md:border-t-2"
             >
               <div className="p-2 border-b border-gray-100 bg-gray-50 flex items-center justify-between shrink-0">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-500">Commands</span>
+                <span className="text-[10px] max-md:text-xs font-extrabold uppercase tracking-wider text-gray-500">Commands</span>
                 <span className="text-[10px] text-gray-400 max-md:hidden">↑↓ to move, Enter to insert</span>
               </div>
 
@@ -3788,8 +3778,8 @@ export function NotepadModule({
                           <Icon className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-xs font-bold leading-tight">{cmd.title}</div>
-                          <div className="text-[10px] text-gray-400 truncate">{cmd.description}</div>
+                          <div className="text-xs max-md:text-sm font-bold leading-tight">{cmd.title}</div>
+                          <div className="text-[10px] max-md:text-xs text-gray-400 truncate">{cmd.description}</div>
                         </div>
                       </button>
                     );
