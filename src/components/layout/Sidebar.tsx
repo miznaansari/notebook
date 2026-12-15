@@ -38,6 +38,7 @@ import { toast } from "sonner";
 import type { SyncState } from "@/lib/local-db/sync";
 import { DAILY_BRIEF_ID } from "@/lib/last-open";
 import { formatTimeAgo, useNow } from "@/lib/time-ago";
+import { AiOrb, aiShortcutLabel } from "@/components/workspace/AiSearchDialog";
 
 export interface ProjectSummary {
   id: string;
@@ -79,6 +80,8 @@ interface SidebarProps {
   onOpenWorkSummary?: () => void;
   // Recently edited notes across all projects
   onOpenHistory?: () => void;
+  // Ask AI about every project's notes
+  onOpenAiSearch?: () => void;
   syncState?: SyncState;
   onSyncNow?: () => void;
   // Return false to cancel logout (e.g. the user keeps unsynced changes)
@@ -105,6 +108,7 @@ export function Sidebar({
   onNewProject,
   onOpenWorkSummary,
   onOpenHistory,
+  onOpenAiSearch,
   syncState,
   onSyncNow,
   prepareLogout,
@@ -216,6 +220,28 @@ export function Sidebar({
 
         {/* Action & Search Bar */}
         <div className="p-3 border-b-2 border-gray-200 bg-white space-y-2">
+          {onOpenAiSearch && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenAiSearch();
+                onCloseMobile();
+              }}
+              title={`Ask AI about your notes (${aiShortcutLabel()})`}
+              className="ai-aurora group block w-full rounded-lg p-px cursor-pointer [animation-play-state:paused] hover:[animation-play-state:running] focus-visible:[animation-play-state:running] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3B82F6]"
+            >
+              <span className="flex h-9 max-md:min-h-11 w-full items-center gap-2 rounded-[7px] bg-[#0B1020] px-2.5 text-left">
+                <AiOrb className="h-5 w-5 [animation-play-state:paused] group-hover:[animation-play-state:running]" />
+                <span className="flex-1 min-w-0 truncate text-[13px] font-semibold text-slate-200 group-hover:text-white">
+                  Ask AI about your notes
+                </span>
+                <kbd className="max-md:hidden shrink-0 rounded border border-white/15 px-1.5 py-px font-sans text-[10px] font-semibold text-slate-400">
+                  {aiShortcutLabel()}
+                </kbd>
+              </span>
+            </button>
+          )}
+
           <Button
             variant="primary"
             size="sm"

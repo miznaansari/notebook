@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/ui/tooltip";
+import { AiOrb } from "@/components/workspace/AiSearchDialog";
 
 export type WorkspaceTab =
   | "notes"
@@ -49,6 +50,8 @@ interface WorkspaceHeaderProps {
   isArchiving?: boolean;
   onDeleteProject?: () => void;
   onToggleSidebar?: () => void;
+  // Phones: the sidebar's "Ask AI" is behind the menu, so the header offers it too
+  onOpenAiSearch?: () => void;
 }
 
 export function WorkspaceHeader({
@@ -60,6 +63,7 @@ export function WorkspaceHeader({
   isArchiving,
   onDeleteProject,
   onToggleSidebar,
+  onOpenAiSearch,
 }: WorkspaceHeaderProps) {
   const activeQuestions = project.questions.filter((q) => q.status !== "DELETED");
   const nextMeetingQuestions = activeQuestions.filter((q) => q.forNextMeeting).length;
@@ -205,6 +209,18 @@ export function WorkspaceHeader({
               )}
             </div>
           </div>
+
+          {onOpenAiSearch && (
+            <Tooltip label="Ask AI about your notes">
+              <button
+                type="button"
+                onClick={onOpenAiSearch}
+                className="group inline-flex items-center justify-center min-h-11 min-w-11 rounded-lg active:bg-gray-100 transition shrink-0 cursor-pointer"
+              >
+                <AiOrb className="h-7 w-7 [animation-play-state:paused] group-active:[animation-play-state:running]" />
+              </button>
+            </Tooltip>
+          )}
 
           {(onEditProject || onArchiveProject || onDeleteProject) && (
             <Tooltip label="Project actions" disabled={mobileMenuPos !== null}>

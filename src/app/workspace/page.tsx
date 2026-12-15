@@ -16,6 +16,8 @@ import { ExportModule } from "@/components/workspace/ExportModule";
 import { MobileWorkspaceSkeleton } from "@/components/workspace/MobileWorkspaceSkeleton";
 import { WorkSummaryDialog } from "@/components/workspace/WorkSummaryDialog";
 import { HistoryDialog } from "@/components/workspace/HistoryDialog";
+import { AiReturnPill, AiSearchDialog } from "@/components/workspace/AiSearchDialog";
+import type { AiSource } from "@/lib/ai-search";
 import { showDailyBriefDate } from "@/components/workspace/DailyBriefPanel";
 import { getLastProjectId, setLastNoteId, setLastProjectId } from "@/lib/last-open";
 import {
@@ -93,20 +95,63 @@ function Workspace({ user }: { user: SessionUser }) {
     if (activeTab !== "notes") flushSync(() => setActiveTab("notes"));
     if (notepadRef.current) run(notepadRef.current);
   };
-  // History: a note in the open project opens through the Notes tab; one in another project is
+  // A note in the open project opens through the Notes tab; one in another project is
   // remembered as that project's open note, so its notepad starts on it when it mounts
-  const openFromHistory = (entry: ActivityEntry) => {
-    setIsHistoryOpen(false);
+  const openNoteIn = (projectId: string, noteId: string, briefDate: string | null) => {
     setIsSidebarOpen(false);
-    if (entry.briefDate) showDailyBriefDate(entry.projectId, entry.briefDate);
-    if (entry.projectId === selectedProjectId) {
-      withNotepad((notepad) => notepad.openNote(entry.noteId));
+    if (briefDate) showDailyBriefDate(projectId, briefDate);
+    if (projectId === selectedProjectId) {
+      withNotepad((notepad) => notepad.openNote(noteId));
     } else {
-      setLastNoteId(entry.projectId, entry.noteId);
-      setSelectedProjectId(entry.projectId);
+      setLastNoteId(projectId, noteId);
+      setSelectedProjectId(projectId);
       setActiveTab("notes");
     }
   };
+  const openFromHistory = (entry: ActivityEntry) => {
+    setIsHistoryOpen(false);
+    openNoteIn(entry.projectId, entry.noteId, entry.briefDate);
+  };
+
+  // AI search: kept mounted so its conversation survives opening a source; the pill leads back
+  const [isAiOpen, setIsAiOpen] = React.useState(false);
+  const [isAiReturnVisible, setIsAiReturnVisible] = React.useState(false);
+  const openAi = React.useCallback(() => {
+    setIsHistoryOpen(false);
+    setIsWorkSummaryOpen(false);
+    setIsAiReturnVisible(false);
+    setIsAiOpen(true);
+  }, []);
+  const closeAi = React.useCallback(() => setIsAiOpen(false), []);
+  const hideAiReturn = React.useCallback(() => setIsAiReturnVisible(false), []);
+  const openFromAi = (source: AiSource) => {
+    setIsAiOpen(false);
+    setIsAiReturnVisible(true);
+    if (source.kind === "task") {
+      setIsSidebarOpen(false);
+      setSelectedProjectId(source.projectId);
+      setActiveTab("tasks");
+    } else if (source.noteId) {
+      openNoteIn(source.projectId, source.noteId, source.briefDate);
+    }
+  };
+
+  // Ctrl+K / Cmd+K opens and closes AI search from anywhere, the editor included
+  const isAiOpenRef = React.useRef(isAiOpen);
+  React.useEffect(() => {
+    isAiOpenRef.current = isAiOpen;
+  });
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (isAiOpenRef.current) closeAi();
+        else openAi();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [openAi, closeAi]);
   // Phones: an open note fills the screen, so the project header and tabs step aside
   const [isNoteFullScreen, setIsNoteFullScreen] = React.useState(false);
 
@@ -484,6 +529,7 @@ function Workspace({ user }: { user: SessionUser }) {
         }}
         onOpenWorkSummary={() => setIsWorkSummaryOpen(true)}
         onOpenHistory={() => setIsHistoryOpen(true)}
+        onOpenAiSearch={openAi}
         onArchiveProject={(id, status) => handleToggleArchiveProject(id, status)}
         syncState={syncState}
         onSyncNow={() => sync.syncNow()}
@@ -564,6 +610,7 @@ function Workspace({ user }: { user: SessionUser }) {
               isArchiving={archivingProjectId === project.id}
               onDeleteProject={handleDeleteProject}
               onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+              onOpenAiSearch={openAi}
             />
             )}
 
@@ -695,6 +742,16 @@ function Workspace({ user }: { user: SessionUser }) {
           }
         />
       )}
+
+      {/* Ask AI about the whole workspace (always mounted: the conversation outlives closing it) */}
+      <AiSearchDialog
+        open={isAiOpen}
+        onClose={closeAi}
+        onOpenSource={openFromAi}
+        openProjectId={selectedProjectId}
+        projects={projects}
+      />
+      {isAiReturnVisible && !isAiOpen && <AiReturnPill onReturn={openAi} onDismiss={hideAiReturn} />}
 
       {/* New Project Modal */}
       <Modal

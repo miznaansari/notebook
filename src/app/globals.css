@@ -91,6 +91,89 @@
   }
 }
 
+/* AI search. The aurora is a conic gradient whose angle turns (@property makes the angle
+   animatable); glows are blurred layers because box-shadow is off app-wide. */
+@property --ai-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes ai-turn {
+  to {
+    --ai-angle: 360deg;
+  }
+}
+@keyframes ai-caret {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes ai-scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+@keyframes ai-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4%, -5%, 0) scale(1.08);
+  }
+}
+/* In the components layer, so utilities (e.g. a paused animation) can override them */
+@layer components {
+  .ai-aurora {
+    background: conic-gradient(from var(--ai-angle), #3b82f6, #8b5cf6, #ec4899, #22d3ee, #3b82f6);
+    animation: ai-turn 5s linear infinite;
+  }
+  .ai-orb {
+    background:
+      radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0) 42%),
+      conic-gradient(from var(--ai-angle), #60a5fa, #a78bfa, #f472b6, #22d3ee, #60a5fa);
+    animation: ai-turn 4s linear infinite;
+  }
+  .ai-text {
+    background: linear-gradient(100deg, #e0f2fe 0%, #c4b5fd 45%, #f9a8d4 75%, #a5f3fc 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .ai-grid {
+    background-image:
+      linear-gradient(rgb(255 255 255 / 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, black 10%, transparent 75%);
+  }
+  .ai-drift {
+    animation: ai-drift 14s ease-in-out infinite;
+  }
+  .ai-caret {
+    animation: ai-caret 1s steps(1) infinite;
+  }
+  .ai-scan {
+    animation: ai-scan 1.5s ease-in-out infinite;
+  }
+  .ai-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.16) transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ai-aurora,
+    .ai-orb,
+    .ai-drift,
+    .ai-caret,
+    .ai-scan {
+      animation: none;
+    }
+  }
+}
+
 /* Hide scrollbar utility */
 .no-scrollbar::-webkit-scrollbar {
   display: none !important;
