@@ -41,7 +41,8 @@ export interface MarkdownEditorHandle {
 
 interface MarkdownLiveEditorProps {
   value: string;
-  onChange: (value: string, cursorPos: number) => void;
+  // isPaste: the change was a paste or a drop
+  onChange: (value: string, cursorPos: number, isPaste?: boolean) => void;
   onKeyDown?: (e: KeyboardEvent) => void;
   onSelectionChange?: () => void;
   onContextMenu?: (e: MouseEvent) => void;
@@ -59,6 +60,8 @@ interface MarkdownLiveEditorProps {
   readOnly?: boolean;
   // Built-in undo/redo. Off by default: the notepad runs its own undo stack for notes.
   withHistory?: boolean;
+  // Ranges (in `value` offsets) whose lines are tinted, e.g. the lines a suggestion would change
+  highlight?: { from: number; to: number }[];
   handleRef?: React.Ref<MarkdownEditorHandle>;
   className?: string;
 }
@@ -224,6 +227,28 @@ export class ListScanner {
 const syncFromProps = Annotation.define<boolean>();
 // Asks the live preview to rebuild without a document change (link targets or props changed)
 const refreshPreview = StateEffect.define<null>();
+
+// Lines tinted on request (the `highlight` prop), mapped through edits until replaced
+const setLineHighlight = StateEffect.define<{ from: number; to: number }[]>();
+const highlightedLine = Decoration.line({ class: "cm-suggested-line" });
+const lineHighlightField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(lines, tr) {
+    let next = lines.map(tr.changes);
+    for (const effect of tr.effects) {
+      if (!effect.is(setLineHighlight)) continue;
+      const starts = new Set<number>();
+      for (const range of effect.value) {
+        const first = tr.state.doc.lineAt(range.from).number;
+        const last = tr.state.doc.lineAt(Math.max(range.from, range.to)).number;
+        for (let n = first; n <= last; n++) starts.add(tr.state.doc.line(n).from);
+      }
+      next = Decoration.set([...starts].sort((a, b) => a - b).map((from) => highlightedLine.range(from)));
+    }
+    return next;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
 
 // CodeMirror keeps "\n" breaks only ("\r\n" and a lone "\r" both become "\n"), so the value is
 // normalised the same way before it is compared with or diffed against the document.
@@ -1601,6 +1626,11 @@ const NO_TOUCH_CHROME = {
 const editorTheme = EditorView.theme({
   "&": { height: "100%", backgroundColor: "transparent", color: "#111827" },
   "&.cm-focused": { outline: "none" },
+  // Lines a smart-format suggestion would change (box-shadow is off app-wide, so the edge is a gradient)
+  ".cm-line.cm-suggested-line": {
+    backgroundImage: "linear-gradient(90deg, #8b5cf6 0 3px, rgba(139, 92, 246, 0.1) 3px)",
+    transition: "background-color 150ms",
+  },
   ".cm-scroller": { fontFamily: "inherit", lineHeight: "1.625", overflow: "auto", overflowX: "hidden" },
   // Extra room at the end so the last lines can scroll above an on-screen keyboard
   ".cm-content": { padding: "16px 0 48px", caretColor: "#111827" },
@@ -1817,6 +1847,7 @@ export function MarkdownLiveEditor({
   placeholder,
   readOnly = false,
   withHistory = false,
+  highlight,
   handleRef,
   className,
 }: MarkdownLiveEditorProps) {
@@ -1898,6 +1929,7 @@ export function MarkdownLiveEditor({
         extensions: [
           previewField,
           livePreview,
+          lineHighlightField,
           editorTheme,
           EditorView.lineWrapping,
           withHistoryRef.current ? [history(), keymap.of(historyKeymap)] : [],
@@ -1926,7 +1958,11 @@ export function MarkdownLiveEditor({
           }),
           EditorView.updateListener.of((update) => {
             if (update.docChanged && !update.transactions.some((tr) => tr.annotation(syncFromProps))) {
-              callbacksRef.current.onChange(update.state.doc.toString(), update.state.selection.main.head);
+              callbacksRef.current.onChange(
+                update.state.doc.toString(),
+                update.state.selection.main.head,
+                update.transactions.some((tr) => tr.isUserEvent("input.paste") || tr.isUserEvent("input.drop"))
+              );
             }
             if (update.selectionSet) {
               callbacksRef.current.onSelectionChange?.();
@@ -1979,6 +2015,17 @@ export function MarkdownLiveEditor({
     }
     lineBreaksRef.current = lineBreakMap(value, view.state.doc);
   }, [value]);
+
+  // Tinted lines follow the prop; runs after the value sync above has applied the same text
+  const highlightKey = JSON.stringify(highlight ?? []);
+  React.useLayoutEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const { doc } = view.state;
+    const ranges: { from: number; to: number }[] = JSON.parse(highlightKey);
+    const toDoc = (pos: number) => Math.max(0, Math.min(toDocOffset(lineBreaksRef.current, doc, pos), doc.length));
+    view.dispatch({ effects: setLineHighlight.of(ranges.map((r) => ({ from: toDoc(r.from), to: toDoc(r.to) }))) });
+  }, [highlightKey, value]);
 
   // Offsets and text here are in the parent's string (see LineBreakMap): identical to the
   // document except for a "\r\n" note that hasn't been edited yet

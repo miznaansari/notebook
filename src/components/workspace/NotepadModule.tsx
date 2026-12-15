@@ -42,6 +42,7 @@ import {
   ArrowRight,
   Mail,
   WandSparkles,
+  Wand,
   CalendarDays,
   History,
   Link2,
@@ -76,6 +77,7 @@ import { DailyBriefPanel, useTodayKey } from "./DailyBriefPanel";
 import { formatBriefDate, type DailyBriefSummary } from "@/lib/daily-brief";
 import { isDefaultNoteTitle, normalizeNoteTitle, relinkNoteTitle } from "@/lib/note-links";
 import { NoteLinkPicker, type PickerAnchor } from "./NoteLinkPicker";
+import { SmartFormatCard, useSmartFormat } from "./SmartFormatSuggestions";
 import { useBriefIndex, useLocalData } from "@/lib/local-db/context";
 import { VoiceMicButton } from "@/components/ui/voice-mic-button";
 import { cn, formatDate } from "@/lib/utils";
@@ -1847,6 +1849,16 @@ export function NotepadModule({
     editor?.setSelectionRange(pending.selection[0], pending.selection[1]);
   }, [currentContent]);
 
+  // Smart format: suggests checkboxes for pasted / typed tasks, headings for title lines, ...
+  const smartFormat = useSmartFormat({
+    noteKey: activeNoteId,
+    content: currentContent,
+    enabled: !isDailyBriefOpen && activeNoteId !== null,
+    getContent: () => latestContentRef.current,
+    getCaret: () => (markdownEditorRef.current ? markdownEditorRef.current.selectionStart : null),
+    applyEdit: applyNoteEdit,
+  });
+
   // Runs an editor command from the ribbon or the slash palette. `typed` is the "/filter" text to
   // remove first.
   const runEditorCommand = (cmd: EditorCommand, typed?: { from: number; to: number }) => {
@@ -2107,7 +2119,7 @@ export function NotepadModule({
   };
 
   // Markdown Editor Change Handler (debounced history snapshot & slash command detection & /--checkbox auto-transform)
-  const handleContentChange = (val: string, typedCaret: number) => {
+  const handleContentChange = (val: string, typedCaret: number, isPaste = false) => {
     // The editor reports "\n" breaks; a note saved with "\r\n" is compared line for line too
     const previous = latestContentRef.current.includes("\r")
       ? latestContentRef.current.replace(/\r\n?/g, "\n")
@@ -2144,6 +2156,7 @@ export function NotepadModule({
       });
     }
 
+    smartFormat.trackChange(previous, nextVal, isPaste);
     setCurrentContent(nextVal);
     latestContentRef.current = nextVal;
     scheduleAutoSave();
@@ -3643,6 +3656,17 @@ export function NotepadModule({
                 <span className="text-[11px] whitespace-nowrap max-md:hidden">Checkbox</span>
               </button>
             </Tooltip>
+            <Tooltip label="Smart format: checkboxes, headings and lists for this note">
+              <button
+                type="button"
+                onClick={smartFormat.scanNote}
+                onMouseDown={keepEditorFocus}
+                className={cn(RIBBON_BUTTON, "text-violet-700 hover:bg-violet-50")}
+              >
+                <Wand className="w-4 h-4" />
+                <span className="text-[11px] whitespace-nowrap max-md:hidden">Format</span>
+              </button>
+            </Tooltip>
 
             <div className={RIBBON_DIVIDER} />
 
@@ -3696,7 +3720,7 @@ export function NotepadModule({
           </div>
 
           {/* Editor: the only part that scrolls. Full-bleed on phones. */}
-          <div className={cn("flex-1 min-h-0 flex flex-col bg-white", !isPhone && "p-2 sm:p-6")}>
+          <div className={cn("relative flex-1 min-h-0 flex flex-col bg-white", !isPhone && "p-2 sm:p-6")}>
             <div
               ref={editorBoxRef}
               onPointerDownCapture={(e) => noteEditorPointer(e.pointerType)}
@@ -3720,9 +3744,11 @@ export function NotepadModule({
                 onOpenLink={openNoteLink}
                 onScroll={() => setBubbleToolbar(null)}
                 placeholder="Start writing. Type / for headings, lists and checkboxes, or [[ to link a note."
+                highlight={smartFormat.highlight}
                 className="md-live-editor h-full font-sans text-sm"
               />
             </div>
+            {smartFormat.card && <SmartFormatCard {...smartFormat.card} />}
           </div>
 
           {/* Bottom Notepad Info Bar (phones show the word count in the header instead) */}
