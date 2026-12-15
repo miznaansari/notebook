@@ -39,6 +39,21 @@ export async function flushOpenDailyBriefs() {
   await Promise.all(saves);
 }
 
+// History can open a past day's brief. The request waits here for that project's panel, which
+// takes it when it mounts or, if it's already open, on the event.
+const SHOW_BRIEF_DATE_EVENT = "notepad:show-brief-date";
+let briefDateRequest: { projectId: string; date: string } | null = null;
+
+export function showDailyBriefDate(projectId: string, date: string) {
+  const request = { projectId, date };
+  briefDateRequest = request;
+  window.dispatchEvent(new Event(SHOW_BRIEF_DATE_EVENT));
+  // A request no panel took mustn't move a later, unrelated opening of the brief
+  setTimeout(() => {
+    if (briefDateRequest === request) briefDateRequest = null;
+  }, 3000);
+}
+
 // Today's date key, kept current across midnight and when a suspended tab (phones) comes back
 export function useTodayKey() {
   const [todayKey, setTodayKey] = React.useState(() => toDateKey(new Date()));
@@ -98,8 +113,11 @@ export function DailyBriefPanel({
   onBack,
   className,
 }: DailyBriefPanelProps) {
-  // null = follow today, so the brief rolls over to a fresh page when the date changes
-  const [pinnedDate, setPinnedDate] = React.useState<string | null>(null);
+  // null = follow today, so the brief rolls over to a fresh page when the date changes. Opened
+  // from History, it starts on the day that was picked.
+  const [pinnedDate, setPinnedDate] = React.useState<string | null>(() =>
+    briefDateRequest?.projectId === projectId && briefDateRequest.date < todayKey ? briefDateRequest.date : null
+  );
   const viewDate = pinnedDate ?? todayKey;
   const isToday = viewDate === todayKey;
 
@@ -206,6 +224,24 @@ export function DailyBriefPanel({
     flushSave();
     setPinnedDate(date === todayKey ? null : date);
   };
+
+  // A day picked in History: the initial state above took a request made before this panel
+  // opened; one made while it's open arrives as an event
+  const goToDateRef = React.useRef(goToDate);
+  React.useEffect(() => {
+    goToDateRef.current = goToDate;
+  });
+  React.useEffect(() => {
+    if (briefDateRequest?.projectId === projectId) briefDateRequest = null;
+    const onRequest = () => {
+      const request = briefDateRequest;
+      if (request?.projectId !== projectId) return;
+      briefDateRequest = null;
+      goToDateRef.current(request.date);
+    };
+    window.addEventListener(SHOW_BRIEF_DATE_EVENT, onRequest);
+    return () => window.removeEventListener(SHOW_BRIEF_DATE_EVENT, onRequest);
+  }, [projectId]);
 
   const toggleTaskAt = (lineStart: number) => {
     if (readOnly || content === undefined) return;

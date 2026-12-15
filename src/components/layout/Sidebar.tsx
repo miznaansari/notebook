@@ -15,9 +15,7 @@ import {
   Archive,
   ArchiveRestore,
   ChevronRight,
-  ChevronUp,
   ChevronDown,
-  GripVertical,
   Sparkles,
   BookOpen,
   LogOut,
@@ -29,7 +27,9 @@ import {
   CloudOff,
   CalendarDays,
   Pin,
+  History as HistoryIcon,
 } from "lucide-react";
+import { MotionConfig, motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import type { SyncState } from "@/lib/local-db/sync";
 import { DAILY_BRIEF_ID } from "@/lib/last-open";
+import { formatTimeAgo, useNow } from "@/lib/time-ago";
 
 export interface ProjectSummary {
   id: string;
@@ -47,6 +48,8 @@ export interface ProjectSummary {
   icon: string;
   isArchived: boolean;
   orderIndex?: number;
+  // Newest note or Daily Brief edit (else creation); the list is sorted by it, newest first
+  lastActivityAt?: string | null;
   notesCount: number;
   questionsCount: number;
   meetingsCount: number;
@@ -74,6 +77,8 @@ interface SidebarProps {
   onSelectProject: (id: string) => void;
   onNewProject: () => void;
   onOpenWorkSummary?: () => void;
+  // Recently edited notes across all projects
+  onOpenHistory?: () => void;
   syncState?: SyncState;
   onSyncNow?: () => void;
   // Return false to cancel logout (e.g. the user keeps unsynced changes)
@@ -81,7 +86,6 @@ interface SidebarProps {
   // After the server session ends: clear this device's copy
   onLoggedOut?: () => Promise<void>;
   onArchiveProject?: (id: string, newStatus?: boolean) => void;
-  onReorderProjects?: (updatedProjects: ProjectSummary[]) => void;
   archivingProjectId?: string | null;
   // The selected project's notes, listed on mobile for quick switching
   notes?: SidebarNote[];
@@ -100,12 +104,12 @@ export function Sidebar({
   onSelectProject,
   onNewProject,
   onOpenWorkSummary,
+  onOpenHistory,
   syncState,
   onSyncNow,
   prepareLogout,
   onLoggedOut,
   onArchiveProject,
-  onReorderProjects,
   archivingProjectId,
   notes,
   openNoteId,
@@ -139,9 +143,8 @@ export function Sidebar({
     onCloseMobile();
   };
 
-  // Drag and drop reordering state
-  const [draggedProjectId, setDraggedProjectId] = React.useState<string | null>(null);
-  const [dragOverProjectId, setDragOverProjectId] = React.useState<string | null>(null);
+  // For each project's "last edited" label
+  const now = useNow();
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -159,42 +162,7 @@ export function Sidebar({
     }
   };
 
-  const isReorderingAllowed = !searchQuery;
-
-  const handleReorder = (draggedId: string, targetId: string) => {
-    if (!onReorderProjects || draggedId === targetId) return;
-
-    const list = [...projects];
-    const draggedIdx = list.findIndex((p) => p.id === draggedId);
-    const targetIdx = list.findIndex((p) => p.id === targetId);
-
-    if (draggedIdx === -1 || targetIdx === -1) return;
-
-    const [draggedItem] = list.splice(draggedIdx, 1);
-    list.splice(targetIdx, 0, draggedItem);
-
-    const updatedProjects = list.map((p, idx) => ({
-      ...p,
-      orderIndex: idx,
-    }));
-
-    onReorderProjects(updatedProjects);
-  };
-
-  const handleMoveProject = (id: string, direction: "up" | "down", e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!onReorderProjects) return;
-
-    const currIndex = filteredProjects.findIndex((p) => p.id === id);
-    if (currIndex === -1) return;
-
-    const targetIndex = direction === "up" ? currIndex - 1 : currIndex + 1;
-    if (targetIndex < 0 || targetIndex >= filteredProjects.length) return;
-
-    const targetProject = filteredProjects[targetIndex];
-    handleReorder(id, targetProject.id);
-  };
-
+  // Projects arrive sorted by last activity, newest first
   const filteredProjects = projects.filter((p) => {
     const matchesSearch =
       p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -258,20 +226,45 @@ export function Sidebar({
             <span>New Project</span>
           </Button>
 
-          {onOpenWorkSummary && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                onOpenWorkSummary();
-                onCloseMobile();
-              }}
-              className="w-full gap-1.5 text-xs h-9 justify-center shadow-none bg-blue-50 text-[#2563EB] hover:bg-blue-100"
-              title="Today's points from every project's Daily Brief"
-            >
-              <ClipboardList className="w-4 h-4" />
-              <span>Today&apos;s Work Summary</span>
-            </Button>
+          {(onOpenWorkSummary || onOpenHistory) && (
+            <div className="grid grid-cols-2 gap-2">
+              {onOpenWorkSummary && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    onOpenWorkSummary();
+                    onCloseMobile();
+                  }}
+                  className={cn(
+                    "w-full min-w-0 gap-1.5 px-2 text-xs h-9 justify-center shadow-none bg-blue-50 text-[#2563EB] hover:bg-blue-100",
+                    !onOpenHistory && "col-span-2"
+                  )}
+                  title="Today's points from every project's Daily Brief"
+                >
+                  <ClipboardList className="w-4 h-4 shrink-0" />
+                  <span className="truncate">Summary</span>
+                </Button>
+              )}
+              {onOpenHistory && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    onOpenHistory();
+                    onCloseMobile();
+                  }}
+                  className={cn(
+                    "w-full min-w-0 gap-1.5 px-2 text-xs h-9 justify-center shadow-none bg-blue-50 text-[#2563EB] hover:bg-blue-100",
+                    !onOpenWorkSummary && "col-span-2"
+                  )}
+                  title="Notes you edited recently, across all projects"
+                >
+                  <HistoryIcon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">History</span>
+                </Button>
+              )}
+            </div>
           )}
 
           {/* Search Input */}
@@ -366,73 +359,31 @@ export function Sidebar({
               </p>
             </div>
           ) : (
-            filteredProjects.map((project, projectIndex) => {
+            // Rows glide to their new place when an edit re-sorts the list
+            <MotionConfig reducedMotion="user">
+            {filteredProjects.map((project) => {
               const isSelected = project.id === selectedProjectId;
-              const isBeingDragged = draggedProjectId === project.id;
-              const isDragTarget = dragOverProjectId === project.id;
-              const isFirst = projectIndex === 0;
-              const isLast = projectIndex === filteredProjects.length - 1;
+              const lastEdited = formatTimeAgo(project.lastActivityAt, now);
 
               return (
-                <div
+                <motion.div
                   key={project.id}
-                  draggable={isReorderingAllowed}
-                  onDragStart={(e) => {
-                    if (!isReorderingAllowed) return;
-                    setDraggedProjectId(project.id);
-                    e.dataTransfer.setData("text/plain", project.id);
-                    e.dataTransfer.effectAllowed = "move";
-                  }}
-                  onDragOver={(e) => {
-                    if (!isReorderingAllowed || !draggedProjectId) return;
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = "move";
-                    if (dragOverProjectId !== project.id) {
-                      setDragOverProjectId(project.id);
-                    }
-                  }}
-                  onDragLeave={() => {
-                    if (dragOverProjectId === project.id) {
-                      setDragOverProjectId(null);
-                    }
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    if (draggedProjectId && draggedProjectId !== project.id) {
-                      handleReorder(draggedProjectId, project.id);
-                    }
-                    setDraggedProjectId(null);
-                    setDragOverProjectId(null);
-                  }}
-                  onDragEnd={() => {
-                    setDraggedProjectId(null);
-                    setDragOverProjectId(null);
-                  }}
+                  layout="position"
+                  transition={{ layout: { duration: 0.3, ease: "easeOut" } }}
                   onClick={() => {
                     onSelectProject(project.id);
                     onCloseMobile();
                   }}
                   className={cn(
-                    "group relative p-3 rounded-lg cursor-pointer transition-all duration-200 select-none border-2",
+                    // Not transition-all: the layout animation drives transform every frame
+                    "group relative p-3 rounded-lg cursor-pointer transition-[background-color,border-color,color,box-shadow,scale] duration-200 select-none border-2",
                     isSelected
                       ? "bg-white border-l-4 border-l-[#3B82F6] border-t-transparent border-r-transparent border-b-transparent text-gray-900 shadow-xs"
-                      : "bg-white/60 hover:bg-white border-transparent text-gray-700 hover:scale-[1.01]",
-                    isBeingDragged && "opacity-30 scale-[0.98] border-dashed border-blue-400 bg-blue-50/40",
-                    isDragTarget && "border-t-4 border-t-[#3B82F6] bg-blue-50/40 shadow-sm"
+                      : "bg-white/60 hover:bg-white border-transparent text-gray-700 hover:scale-[1.01]"
                   )}
                 >
                   <div className="flex items-start justify-between gap-2 max-md:flex-wrap">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      {/* Drag handle */}
-                      {isReorderingAllowed && (
-                        <div
-                          className="text-gray-300 group-hover:text-gray-600 cursor-grab active:cursor-grabbing p-0.5 -ml-1 shrink-0 transition opacity-0 group-hover:opacity-100 [@media(hover:none)]:hidden"
-                          title="Drag to rearrange project order"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <GripVertical className="w-3.5 h-3.5" />
-                        </div>
-                      )}
                       <span
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: project.color || "#3B82F6" }}
@@ -450,30 +401,6 @@ export function Sidebar({
                     </div>
 
                     <div className="flex items-center gap-0.5 max-md:gap-1 shrink-0">
-                      {/* Quick Move Up/Down Buttons */}
-                      {isReorderingAllowed && onReorderProjects && filteredProjects.length > 1 && (
-                        <div className="flex items-center opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-150 mr-0.5">
-                          <button
-                            type="button"
-                            disabled={isFirst}
-                            onClick={(e) => handleMoveProject(project.id, "up", e)}
-                            title="Move project up"
-                            className="p-1 max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-h-11 max-md:min-w-11 rounded text-gray-400 hover:text-gray-900 hover:bg-gray-100 disabled:opacity-20 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer transition"
-                          >
-                            <ChevronUp className="w-3.5 h-3.5 max-md:w-5 max-md:h-5" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isLast}
-                            onClick={(e) => handleMoveProject(project.id, "down", e)}
-                            title="Move project down"
-                            className="p-1 max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-h-11 max-md:min-w-11 rounded text-gray-400 hover:text-gray-900 hover:bg-gray-100 disabled:opacity-20 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer transition"
-                          >
-                            <ChevronDown className="w-3.5 h-3.5 max-md:w-5 max-md:h-5" />
-                          </button>
-                        </div>
-                      )}
-
                       {onArchiveProject && (
                         <button
                           type="button"
@@ -537,10 +464,20 @@ export function Sidebar({
                         {project.forNextMeetingCount} Next Meet
                       </span>
                     )}
+
+                    {lastEdited && (
+                      <span
+                        className="ml-auto pl-1 font-semibold text-gray-400 whitespace-nowrap"
+                        title={project.lastActivityAt ? `Last edited ${new Date(project.lastActivityAt).toLocaleString()}` : undefined}
+                      >
+                        {lastEdited}
+                      </span>
+                    )}
                   </div>
-                </div>
+                </motion.div>
               );
-            })
+            })}
+            </MotionConfig>
           )}
         </div>
 

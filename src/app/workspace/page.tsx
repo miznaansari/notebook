@@ -15,8 +15,17 @@ import { TemplatesModule } from "@/components/workspace/TemplatesModule";
 import { ExportModule } from "@/components/workspace/ExportModule";
 import { MobileWorkspaceSkeleton } from "@/components/workspace/MobileWorkspaceSkeleton";
 import { WorkSummaryDialog } from "@/components/workspace/WorkSummaryDialog";
-import { getLastProjectId, setLastProjectId } from "@/lib/last-open";
-import { LocalDataProvider, useLocalData, useLocalNotes, useLocalProjects, useSyncState } from "@/lib/local-db/context";
+import { HistoryDialog } from "@/components/workspace/HistoryDialog";
+import { showDailyBriefDate } from "@/components/workspace/DailyBriefPanel";
+import { getLastProjectId, setLastNoteId, setLastProjectId } from "@/lib/last-open";
+import {
+  LocalDataProvider,
+  useLocalData,
+  useLocalNotes,
+  useLocalProjects,
+  useSyncState,
+  type ActivityEntry,
+} from "@/lib/local-db/context";
 import {
   deleteLocalData,
   parseRememberedUser,
@@ -74,6 +83,7 @@ function Workspace({ user }: { user: SessionUser }) {
   const [isLoadingProject, setIsLoadingProject] = React.useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
   const [isWorkSummaryOpen, setIsWorkSummaryOpen] = React.useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = React.useState(false);
 
   // The mobile sidebar lists the project's notes: it marks the open one and opens or creates
   // notes through the Notes tab, switching to it first (flushSync mounts it right away)
@@ -82,6 +92,20 @@ function Workspace({ user }: { user: SessionUser }) {
   const withNotepad = (run: (notepad: NotepadController) => void) => {
     if (activeTab !== "notes") flushSync(() => setActiveTab("notes"));
     if (notepadRef.current) run(notepadRef.current);
+  };
+  // History: a note in the open project opens through the Notes tab; one in another project is
+  // remembered as that project's open note, so its notepad starts on it when it mounts
+  const openFromHistory = (entry: ActivityEntry) => {
+    setIsHistoryOpen(false);
+    setIsSidebarOpen(false);
+    if (entry.briefDate) showDailyBriefDate(entry.projectId, entry.briefDate);
+    if (entry.projectId === selectedProjectId) {
+      withNotepad((notepad) => notepad.openNote(entry.noteId));
+    } else {
+      setLastNoteId(entry.projectId, entry.noteId);
+      setSelectedProjectId(entry.projectId);
+      setActiveTab("notes");
+    }
   };
   // Phones: an open note fills the screen, so the project header and tabs step aside
   const [isNoteFullScreen, setIsNoteFullScreen] = React.useState(false);
@@ -353,38 +377,6 @@ function Workspace({ user }: { user: SessionUser }) {
     setActiveTab("meetings");
   };
 
-  // Reorder Projects
-  const handleReorderProjects = async (newProjects: ProjectSummary[]) => {
-    // 1. Optimistic update
-    setProjects(newProjects);
-
-    // 2. Persist order to API
-    try {
-      const res = await fetch("/api/projects", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          items: newProjects.map((p, idx) => ({
-            id: p.id,
-            orderIndex: idx,
-          })),
-        }),
-      });
-
-      if (!res.ok) {
-        toast.error("Failed to save project order");
-        // Rollback from server
-        const listRes = await fetch("/api/projects");
-        if (listRes.ok) {
-          const listData = await listRes.json();
-          setProjects(listData.projects || []);
-        }
-      }
-    } catch (err) {
-      toast.error("Failed to save project order");
-    }
-  };
-
   const localProject = projects.find((p) => p.id === selectedProjectId) ?? null;
   const details = activeProjectData?.id === selectedProjectId ? activeProjectData : null;
   // Local fields first, server details (fresher after edits) on top, local notes always
@@ -491,8 +483,8 @@ function Workspace({ user }: { user: SessionUser }) {
           setIsNewProjectModalOpen(true);
         }}
         onOpenWorkSummary={() => setIsWorkSummaryOpen(true)}
+        onOpenHistory={() => setIsHistoryOpen(true)}
         onArchiveProject={(id, status) => handleToggleArchiveProject(id, status)}
-        onReorderProjects={handleReorderProjects}
         syncState={syncState}
         onSyncNow={() => sync.syncNow()}
         prepareLogout={async () => {
@@ -690,6 +682,19 @@ function Workspace({ user }: { user: SessionUser }) {
 
       {/* Today's work summary across all projects */}
       {isWorkSummaryOpen && <WorkSummaryDialog onClose={() => setIsWorkSummaryOpen(false)} />}
+
+      {/* Recently edited notes across all projects */}
+      {isHistoryOpen && (
+        <HistoryDialog
+          onClose={() => setIsHistoryOpen(false)}
+          onOpenEntry={openFromHistory}
+          current={
+            activeTab === "notes" && selectedProjectId && openNoteId
+              ? { projectId: selectedProjectId, noteId: openNoteId }
+              : null
+          }
+        />
+      )}
 
       {/* New Project Modal */}
       <Modal
